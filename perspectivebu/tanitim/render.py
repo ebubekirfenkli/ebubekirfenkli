@@ -390,14 +390,15 @@ LOGO_IMG = LOGO.resize((LOGO_W, round(LOGO.height * LOGO_W / LOGO.width)), Image
 FINAL_LINES = [
     ("DÜNYAYA BAŞKA BİR AÇIDAN BAK.", "semibold", 46, 3, "TEXT"),
     ("Bu yolculukta sen de bizimle ol!", "medium", 38, 0, "CREAM"),
-    ("Instagram  ·  YouTube  ·  Takip et", "medium", 28, 2, "MUTED"),
+    ("@perspectivebu", "semibold", 40, 1, "TEXT"),
+    ("Instagram  ·  YouTube", "medium", 28, 3, "MUTED"),
 ]
 FINAL_FONTS = [fit_font(r, sz, txt, SAFE_W, sp) for txt, r, sz, sp, _ in FINAL_LINES]
-FINAL_GAPS = [110, 44, 92]   # logo→slogan, slogan→çağrı, çağrı→takip
+FINAL_GAPS = [110, 44, 96, 22]   # logo→slogan, slogan→çağrı, çağrı→kullanıcı adı, ad→platformlar
 
 
 def final_layout():
-    """Logo ve üç satır tek blok hâlinde dikeyde ortalanır; satırlar yatayda tam ortalı."""
+    """Logo ve dört satır tek blok hâlinde dikeyde ortalanır; satırlar yatayda tam ortalı."""
     hs = [LOGO_IMG.height] + [f.getmetrics()[0] for f in FINAL_FONTS]
     total = sum(hs) + sum(FINAL_GAPS)
     y = H * 0.46 - total / 2
@@ -439,7 +440,7 @@ def frame_final(t, placeholder=True):
         im.alpha_composite(lg, (round(W / 2 - lw / 2), round(cy - lh / 2)))
 
     d = ImageDraw.Draw(im, "RGBA")
-    starts = [1.5, 2.6, 3.6]
+    starts = [1.5, 2.6, 3.6, 3.9]
     for i, ((txt, _, _, sp, col), f) in enumerate(zip(FINAL_LINES, FINAL_FONTS)):
         a = ease_out(seg(t, starts[i], starts[i] + 0.8))
         if a > 0:

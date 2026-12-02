@@ -9,7 +9,7 @@
 | `animatik_tanitim_9x16.mp4` | 57 sn ön kurgu. Zamanlama, sahne sırası ve altyazı yerleşimi için referans. Henüz çekilmemiş görüntülerin yerinde açıklamalı kartlar var. |
 | `grafik_81il_harita.mp4` | Türkiye haritası, batıdan doğuya rota, 01→81 sayacı, "81 GÜNDE 81 İL" başlığı. Final kurguda doğrudan kullanılır. |
 | `grafik_dunya_rota.mp4` | Türkiye'den dünya haritasına geçiş; Japonya, İtalya, İsviçre, Kenya ve Peru'ya rota yayları. |
-| `grafik_final.mp4` | Marka finali: orijinal logo (netleşerek belirir), slogan, çağrı, takip daveti. |
+| `grafik_final.mp4` | Marka finali: orijinal logo (netleşerek belirir), slogan, çağrı, @perspectivebu takip daveti. |
 | `kelime_1..5_*.png` | ÜLKELER / KÜLTÜRLER / TARİH / COĞRAFYA / KEŞİF, şeffaf zeminli yazı katmanları. |
 | `altyazi_tr.srt` | Türkçe altyazı. Konuşma metni kelimesi kelimesine korunmuştur. |
 
@@ -117,4 +117,4 @@ Animatik zaman çizelgesi birebir kullanılır. Yer tutucular gerçek görüntü
 
 - **Yapay zekâ etiketi:** Sunucu gerçekçi bir yapay zekâ karakteri. YouTube, gerçekçi sentetik içerik için yükleme sırasında "değiştirilmiş veya sentetik içerik" beyanı istiyor; Meta da bu tür içerikleri "AI info" etiketiyle işaretliyor. Beyanın yapılması hem kural gereği hem de izleyici güveni için doğru olur.
 - **Logo:** Elimizdeki dosya 1536×1024 piksel. 4K kurgu ya da büyük ekran için vektörel (SVG/AI) sürümü gerekir.
-- **Takip daveti:** Hesap adları netleşince final kartındaki "Instagram · YouTube — Takip et" satırı kullanıcı adlarıyla güncellenir.
+- **Takip daveti:** Final kartında kullanıcı adı @perspectivebu, altında Instagram · YouTube.
