@@ -1,0 +1,10 @@
+const tc=require('topojson-client'),fs=require('fs');
+const t10=require('./node_modules/world-atlas/countries-10m.json');
+const t50=require('./node_modules/world-atlas/countries-50m.json');
+const fc10=tc.feature(t10,t10.objects.countries);
+const tr=fc10.features.find(f=>f.properties.name==='Turkey');
+const near=fc10.features.filter(f=>['Greece','Bulgaria','Georgia','Armenia','Azerbaijan','Iran','Iraq','Syria','Cyprus','N. Cyprus'].includes(f.properties.name));
+fs.writeFileSync('turkey.json',JSON.stringify({tr,near}));
+const fc50=tc.feature(t50,t50.objects.countries);
+fs.writeFileSync('world.json',JSON.stringify(fc50));
+console.log(tr.geometry.type, near.map(f=>f.properties.name), fc50.features.length);
