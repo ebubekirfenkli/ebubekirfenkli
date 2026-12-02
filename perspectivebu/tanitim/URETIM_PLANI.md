@@ -9,9 +9,33 @@
 | `animatik_tanitim_9x16.mp4` | 57 sn ön kurgu. Zamanlama, sahne sırası ve altyazı yerleşimi için referans. Henüz çekilmemiş görüntülerin yerinde açıklamalı kartlar var. |
 | `grafik_81il_harita.mp4` | Türkiye haritası, batıdan doğuya rota, 01→81 sayacı, "81 GÜNDE 81 İL" başlığı. Final kurguda doğrudan kullanılır. |
 | `grafik_dunya_rota.mp4` | Türkiye'den dünya haritasına geçiş; Japonya, İtalya, İsviçre, Kenya ve Peru'ya rota yayları. |
-| `grafik_final.mp4` | Marka finali: slogan, PerspectivEbu, çağrı, takip daveti. **Logo alanı boş**: orijinal logo kurguda bu alana olduğu gibi yerleştirilir, yeniden çizilmez. |
+| `grafik_final.mp4` | Marka finali: orijinal logo (netleşerek belirir), slogan, çağrı, takip daveti. |
 | `kelime_1..5_*.png` | ÜLKELER / KÜLTÜRLER / TARİH / COĞRAFYA / KEŞİF, şeffaf zeminli yazı katmanları. |
 | `altyazi_tr.srt` | Türkçe altyazı. Konuşma metni kelimesi kelimesine korunmuştur. |
+
+## Görsel kimlik
+
+**Renk paleti.** Bütün grafikler, altyazı kutuları ve yer tutucular bu beş renk ve aralarındaki geçiş tonlarıyla çalışır:
+
+| Renk | Kod | Kullanım |
+|---|---|---|
+| Mürekkep | `#24201A` | Ana zemin, altyazı kutusu |
+| Derin mor | `#3F2548` | Zemin geçişi, kara parçaları |
+| Çivit | `#35369C` | Türkiye dolgusu, logonun arkasındaki ışık |
+| Lavanta | `#7C679E` | Sınırlar, ikincil yazı |
+| Krem | `#C8C793` | Rota, vurgu, çağrı satırı |
+
+Video renk düzenlemesi (color grade) aynı yöne gitmeli: gölgeler mor-çivit, parlak alanlar krem. Görüntülere hafif "teal-orange" yerine "indigo-cream" bir LUT uygulanması tutarlılığı sağlar.
+
+**Yazı tipi.** Hedef font Gotham. Gotham ücretli ve lisanslı bir font (Hoefler&Co / Monotype), bu yüzden pakette yok. Lisanslı dosyalar `fonts/` klasörüne şu adlarla konursa `render.py` onları kendiliğinden kullanır: `Gotham-Black.otf`, `Gotham-Bold.otf`, `Gotham-Medium.otf`, `Gotham-Book.otf`. O zamana kadar geometrik yapısı Gotham'a en yakın açık lisanslı font olan **Montserrat** (SIL OFL) kullanılıyor.
+
+**Satır simetrisi.**
+- Her satır görünen harf kenarlarına göre ortalanır; harflerin yan boşlukları ortalamayı kaydırmaz.
+- İki yanda eşit kenar boşluğu bırakılır.
+- Altyazılar tek bir kutu içinde, iki satır uzunluğu birbirine yakın olacak şekilde bölünür. Anlamı bölecek kırılmalar elle sabitlenmiştir.
+- Final bloğu (logo + üç satır) tek parça hâlinde dikeyde ortalanır.
+
+**Logo.** `marka/logo_seffaf.png`, orijinal logodan (`marka/logo_orijinal.webp`) yalnızca koyu lacivert zemin ayrılarak elde edildi; harf, sembol ve renklere dokunulmadı. Kontrol için aynı zemine geri bindirilip orijinalle karşılaştırıldı (`marka/logo_ayir.py`). Logonun kendisi "PerspectivEbu" yazısını içerdiği için finalde ayrıca isim satırı yok; isim iki kez tekrar etmiyor.
 
 Grafikleri yeniden üretmek için: `python3 render.py <karakter_videosu.mp4> <geo_klasoru>`.
 Harita verisi: Natural Earth (world-atlas 2.0.2), kamu malı.
@@ -92,5 +116,5 @@ Animatik zaman çizelgesi birebir kullanılır. Yer tutucular gerçek görüntü
 ## Dikkat edilmesi gerekenler
 
 - **Yapay zekâ etiketi:** Sunucu gerçekçi bir yapay zekâ karakteri. YouTube, gerçekçi sentetik içerik için yükleme sırasında "değiştirilmiş veya sentetik içerik" beyanı istiyor; Meta da bu tür içerikleri "AI info" etiketiyle işaretliyor. Beyanın yapılması hem kural gereği hem de izleyici güveni için doğru olur.
-- **Logo:** Finalde yalnızca orijinal logo dosyası kullanılır (PNG veya SVG, şeffaf zeminli). Dosya gelince final grafiğine yerleştirilebilir.
+- **Logo:** Elimizdeki dosya 1536×1024 piksel. 4K kurgu ya da büyük ekran için vektörel (SVG/AI) sürümü gerekir.
 - **Takip daveti:** Hesap adları netleşince final kartındaki "Instagram · YouTube — Takip et" satırı kullanıcı adlarıyla güncellenir.

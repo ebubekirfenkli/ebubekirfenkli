@@ -29,20 +29,49 @@ CHAR_VIDEO = sys.argv[1]
 GEO = sys.argv[2]
 
 # ---- Marka paleti -------------------------------------------------------
-BG = (13, 18, 28)          # koyu lacivert-antrasit
-BG2 = (22, 30, 46)
-LAND = (34, 45, 66)
-LAND_EDGE = (70, 88, 118)
-TR_FILL = (44, 58, 84)
-ACCENT = (232, 163, 61)    # sıcak amber (karakterin ışığıyla uyumlu)
-TEXT = (242, 237, 228)
-MUTED = (150, 160, 178)
-
-FD = "/usr/share/fonts/opentype/inter/"
+# Ana renkler (referans palet) ve aralarındaki geçiş tonları.
+INK = (0x24, 0x20, 0x1A)       # #24201A  zemin
+PLUM = (0x3F, 0x25, 0x48)      # #3F2548  derin mor
+INDIGO = (0x35, 0x36, 0x9C)    # #35369C  çivit
+LAVENDER = (0x7C, 0x67, 0x9E)  # #7C679E  lavanta
+CREAM = (0xC8, 0xC7, 0x93)     # #C8C793  krem (vurgu)
 
 
-def font(name, size):
-    return ImageFont.truetype(FD + name, size)
+def mix(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+
+
+BG = INK
+BG2 = mix(INK, PLUM, 0.55)          # zemin geçişinin üst tonu
+LAND = mix(INK, PLUM, 0.75)
+LAND_EDGE = mix(PLUM, LAVENDER, 0.55)
+TR_FILL = mix(PLUM, INDIGO, 0.70)
+ACCENT = CREAM
+TEXT = mix(CREAM, (255, 255, 255), 0.55)   # okunurluk için kremin açık tonu
+MUTED = mix(LAVENDER, CREAM, 0.35)
+
+# ---- Yazı tipi ------------------------------------------------------------
+# Gotham lisanslı bir fonttur. Lisanslı .otf dosyaları fonts/ klasörüne konursa
+# otomatik kullanılır; yoksa geometrik yapısı en yakın açık lisanslı muadili
+# Montserrat (SIL OFL) devreye girer.
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+FONT_ROLES = {
+    "black": ["Gotham-Black.otf", "Montserrat_900Black.ttf"],
+    "bold": ["Gotham-Bold.otf", "Montserrat_700Bold.ttf"],
+    "semibold": ["Gotham-Medium.otf", "Montserrat_600SemiBold.ttf"],
+    "medium": ["Gotham-Book.otf", "Montserrat_500Medium.ttf"],
+}
+
+
+def font(role, size):
+    for name in FONT_ROLES[role]:
+        path = os.path.join(FONT_DIR, name)
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    raise FileNotFoundError(role)
+
+
+USING_GOTHAM = os.path.exists(os.path.join(FONT_DIR, "Gotham-Black.otf"))
 
 
 # ---- Yardımcılar -------------------------------------------------------
@@ -71,17 +100,44 @@ BG_IMG = gradient_bg()
 BG_IMG_SS = gradient_bg(W * SS, H * SS)
 
 
+def ink_width(draw, s, f, spacing=0):
+    """Satırın mürekkep (görünen) genişliği ve sol kayması."""
+    if not spacing:
+        b = draw.textbbox((0, 0), s, font=f)
+        return b[2] - b[0], b[0]
+    x, left, right = 0.0, None, 0.0
+    for ch in s:
+        b = draw.textbbox((x, 0), ch, font=f)
+        if ch != " ":
+            left = b[0] if left is None else left
+            right = b[2]
+        x += draw.textlength(ch, font=f) + spacing
+    return right - (left or 0), left or 0
+
+
 def text_center(draw, cx, y, s, f, fill, spacing=0):
+    """Satırı görünen harf kenarlarına göre tam ortalar (yan boşluk farkı simetriyi bozmaz)."""
+    w, left = ink_width(draw, s, f, spacing)
+    x = cx - w / 2 - left
     if spacing:
-        widths = [draw.textlength(ch, font=f) for ch in s]
-        total = sum(widths) + spacing * (len(s) - 1)
-        x = cx - total / 2
-        for ch, wd in zip(s, widths):
+        for ch in s:
             draw.text((x, y), ch, font=f, fill=fill)
-            x += wd + spacing
+            x += draw.textlength(ch, font=f) + spacing
     else:
-        wd = draw.textlength(s, font=f)
-        draw.text((cx - wd / 2, y), s, font=f, fill=fill)
+        draw.text((x, y), s, font=f, fill=fill)
+
+
+_MEASURE = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+
+
+def fit_font(role, size, text, max_w, spacing=0):
+    """Metin max_w'ye sığana kadar puntoyu küçültür (yan boşluklar eşit kalır)."""
+    while size > 10:
+        f = font(role, size)
+        if ink_width(_MEASURE, text, f, spacing)[0] <= max_w:
+            return f
+        size -= 2
+    return font(role, size)
 
 
 def with_alpha(color, a):
@@ -191,10 +247,11 @@ def smooth(pts, n=8):
 
 
 # ---- Grafik 1: 81 GÜNDE 81 İL ------------------------------------------
-F_TITLE = font("InterDisplay-Black.otf", 104 * SS)
-F_SUB = font("InterDisplay-Medium.otf", 40 * SS)
-F_CITY = font("Inter-Medium.otf", 24 * SS)
-F_COUNT = font("InterDisplay-SemiBold.otf", 30 * SS)
+SAFE_W = W - 2 * 80   # iki yanda eşit 80 px kenar boşluğu
+F_TITLE = fit_font("black", 104 * SS, "81 GÜNDE 81 İL", SAFE_W * SS)
+F_SUB = fit_font("medium", 40 * SS, "Türkiye'yi yeniden keşfetmeye hazır mısın?", SAFE_W * SS)
+F_CITY = font("medium", 24 * SS)
+F_COUNT = font("semibold", 30 * SS)
 
 
 def frame_map81(t, dur=4.5):
@@ -242,12 +299,12 @@ def frame_map81(t, dur=4.5):
     dy = (1 - a_t) * 40 * SS
     text_center(d, W * SS / 2, int(H * 0.22 * SS + dy), "81 GÜNDE 81 İL", F_TITLE, with_alpha(TEXT, a_t))
     a_s = ease_out(seg(t, 1.5, 2.2))
-    text_center(d, W * SS / 2, int(H * 0.22 * SS + 140 * SS), "Türkiye'yi yeniden keşfetmeye hazır mısın?", F_SUB, with_alpha(ACCENT, a_s))
+    text_center(d, W * SS / 2, int(H * 0.22 * SS + 150 * SS), "Türkiye'yi yeniden keşfetmeye hazır mısın?", F_SUB, with_alpha(ACCENT, a_s))
     return im.resize((W, H), Image.LANCZOS)
 
 
 # ---- Grafik 2: Türkiye'den dünyaya --------------------------------------
-F_DEST = font("Inter-SemiBold.otf", 26 * SS)
+F_DEST = font("semibold", 26 * SS)
 
 
 def frame_world(t, dur=3.5):
@@ -305,66 +362,91 @@ def frame_world(t, dur=3.5):
 # ---- Kelime katmanları --------------------------------------------------
 KEYWORDS = ["ÜLKELER", "KÜLTÜRLER", "TARİH", "COĞRAFYA", "KEŞİF"]
 ASCII = {"ÜLKELER": "ulkeler", "KÜLTÜRLER": "kulturler", "TARİH": "tarih", "COĞRAFYA": "cografya", "KEŞİF": "kesif"}
-F_KEY = font("InterDisplay-Black.otf", 132)
+# Beş kelime aynı puntoda: en uzun kelime (KÜLTÜRLER) güvenli genişliğe göre belirler.
+F_KEY = fit_font("black", 132, max(KEYWORDS, key=len), W - 2 * 100, spacing=6)
 
 
 def keyword_layer(word, a=1.0, dy=0):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    y = H * 0.40 + dy
+    asc, _ = F_KEY.getmetrics()
     # okunurluk için yumuşak gölge
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ds = ImageDraw.Draw(sh)
-    text_center(ds, W / 2, H * 0.40 + dy + 4, word, F_KEY, (0, 0, 0, int(150 * a)), spacing=6)
+    text_center(ds, W / 2, y + 4, word, F_KEY, (*INK, int(170 * a)), spacing=6)
     sh = sh.filter(ImageFilter.GaussianBlur(14))
     im.alpha_composite(sh)
-    text_center(d, W / 2, H * 0.40 + dy, word, F_KEY, (*TEXT, int(255 * a)), spacing=6)
-    bw = 90
-    d.rectangle([W / 2 - bw / 2, H * 0.40 + dy + 172, W / 2 + bw / 2, H * 0.40 + dy + 178], fill=(*ACCENT, int(255 * a)))
+    text_center(d, W / 2, y, word, F_KEY, (*TEXT, int(255 * a)), spacing=6)
+    bw, gap = 90, 34
+    d.rectangle([W / 2 - bw / 2, y + asc + gap, W / 2 + bw / 2, y + asc + gap + 6], fill=(*ACCENT, int(255 * a)))
     return im
 
 
 # ---- Grafik 3: Final ----------------------------------------------------
-F_SLOGAN = font("InterDisplay-SemiBold.otf", 50)
-F_BRAND = font("InterDisplay-Bold.otf", 64)
-F_CTA = font("InterDisplay-Medium.otf", 40)
-F_FOLLOW = font("Inter-Medium.otf", 30)
-F_PH = font("Inter-Medium.otf", 26)
+LOGO = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "marka", "logo_seffaf.png")).convert("RGBA")
+LOGO_W = W - 2 * 90   # iki yanda eşit boşluk
+LOGO_IMG = LOGO.resize((LOGO_W, round(LOGO.height * LOGO_W / LOGO.width)), Image.LANCZOS)
+FINAL_LINES = [
+    ("DÜNYAYA BAŞKA BİR AÇIDAN BAK.", "semibold", 46, 3, "TEXT"),
+    ("Bu yolculukta sen de bizimle ol!", "medium", 38, 0, "CREAM"),
+    ("Instagram  ·  YouTube  ·  Takip et", "medium", 28, 2, "MUTED"),
+]
+FINAL_FONTS = [fit_font(r, sz, txt, SAFE_W, sp) for txt, r, sz, sp, _ in FINAL_LINES]
+FINAL_GAPS = [110, 44, 92]   # logo→slogan, slogan→çağrı, çağrı→takip
+
+
+def final_layout():
+    """Logo ve üç satır tek blok hâlinde dikeyde ortalanır; satırlar yatayda tam ortalı."""
+    hs = [LOGO_IMG.height] + [f.getmetrics()[0] for f in FINAL_FONTS]
+    total = sum(hs) + sum(FINAL_GAPS)
+    y = H * 0.46 - total / 2
+    ys = []
+    for i, h in enumerate(hs):
+        ys.append(y)
+        y += h + (FINAL_GAPS[i] if i < len(FINAL_GAPS) else 0)
+    return ys
+
+
+FINAL_YS = final_layout()
 
 
 def frame_final(t, placeholder=True):
+    colors = {"TEXT": TEXT, "CREAM": CREAM, "MUTED": MUTED}
     im = BG_IMG.copy().convert("RGBA")
-    d = ImageDraw.Draw(im, "RGBA")
-    # yumuşak amber ışık halkası
-    a_glow = ease(seg(t, 0, 1.2))
+    # logonun arkasında çivit-lavanta yumuşak ışık
+    a_glow = ease(seg(t, 0, 1.4))
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     dg = ImageDraw.Draw(glow)
-    rr = 330 + 20 * ease(seg(t, 0, 6))
-    dg.ellipse([W / 2 - rr, H * 0.36 - rr, W / 2 + rr, H * 0.36 + rr], fill=(*ACCENT, int(40 * a_glow)))
-    glow = glow.filter(ImageFilter.GaussianBlur(90))
+    cy = FINAL_YS[0] + LOGO_IMG.height / 2
+    rr = 360 + 24 * ease(seg(t, 0, 6))
+    dg.ellipse([W / 2 - rr, cy - rr * 0.7, W / 2 + rr, cy + rr * 0.7], fill=(*INDIGO, int(70 * a_glow)))
+    glow = glow.filter(ImageFilter.GaussianBlur(110))
     im.alpha_composite(glow)
+
+    # logo: netleşerek ve hafifçe büyüyerek belirir (renk ve biçim değişmez)
+    a_l = ease_out(seg(t, 0.2, 1.4))
+    if a_l > 0:
+        sc = 0.95 + 0.05 * a_l
+        lw, lh = round(LOGO_IMG.width * sc), round(LOGO_IMG.height * sc)
+        lg = LOGO_IMG.resize((lw, lh), Image.LANCZOS)
+        blur = 6 * (1 - a_l)
+        if blur > 0.3:
+            lg = lg.filter(ImageFilter.GaussianBlur(blur))
+        if a_l < 1:
+            al = lg.getchannel("A").point(lambda v: int(v * a_l))
+            lg.putalpha(al)
+        im.alpha_composite(lg, (round(W / 2 - lw / 2), round(cy - lh / 2)))
+
     d = ImageDraw.Draw(im, "RGBA")
-
-    # logo alanı (orijinal logo kurguda bu alana yerleşir)
-    a_l = ease_out(seg(t, 0.3, 1.3))
-    if placeholder and a_l > 0:
-        s = 420
-        x0, y0 = W / 2 - s / 2, H * 0.36 - s / 2
-        d.rounded_rectangle([x0, y0, x0 + s, y0 + s], radius=24, outline=with_alpha(MUTED, 0.6 * a_l), width=3)
-        text_center(d, W / 2, H * 0.36 - 34, "ORİJİNAL LOGO", F_PH, with_alpha(MUTED, a_l))
-        text_center(d, W / 2, H * 0.36 + 6, "bu alana yerleşir", F_PH, with_alpha(MUTED, 0.7 * a_l))
-
-    a_s = ease_out(seg(t, 1.4, 2.2))
-    text_center(d, W / 2, H * 0.36 + 290 + (1 - a_s) * 24, "DÜNYAYA BAŞKA BİR AÇIDAN BAK.", F_SLOGAN, with_alpha(TEXT, a_s), spacing=2)
-    a_b = ease_out(seg(t, 2.4, 3.2))
-    text_center(d, W / 2, H * 0.36 + 380 + (1 - a_b) * 24, "PerspectivEbu", F_BRAND, with_alpha(ACCENT, a_b))
-    a_c = ease_out(seg(t, 3.4, 4.2))
-    text_center(d, W / 2, H * 0.36 + 480 + (1 - a_c) * 24, "Bu yolculukta sen de bizimle ol!", F_CTA, with_alpha(TEXT, 0.92 * a_c))
-    a_f = ease_out(seg(t, 4.6, 5.4))
-    text_center(d, W / 2, H * 0.36 + 590, "Instagram  ·  YouTube  —  Takip et", F_FOLLOW, with_alpha(MUTED, a_f), spacing=1)
-    # sona doğru siyaha yumuşak kararma
+    starts = [1.5, 2.6, 3.6]
+    for i, ((txt, _, _, sp, col), f) in enumerate(zip(FINAL_LINES, FINAL_FONTS)):
+        a = ease_out(seg(t, starts[i], starts[i] + 0.8))
+        if a > 0:
+            text_center(d, W / 2, FINAL_YS[i + 1] + (1 - a) * 20, txt, f, with_alpha(colors[col], a), spacing=sp)
     fade = ease(seg(t, 9.2, 10.0))
     if fade > 0:
-        d.rectangle([0, 0, W, H], fill=(0, 0, 0, int(255 * fade)))
+        d.rectangle([0, 0, W, H], fill=(*INK, int(255 * fade)))
     return im.convert("RGB")
 
 
@@ -396,13 +478,14 @@ def frame_char(t, src_start, zoom0, zoom1, dur, cy=0.42):
 
 
 # ---- Görüntü yer tutucuları (animatik) ----------------------------------
-F_PH_T = font("InterDisplay-SemiBold.otf", 46)
-F_PH_S = font("Inter-Regular.otf", 30)
-F_TAG = font("Inter-SemiBold.otf", 24)
+F_PH_T = font("semibold", 46)
+F_PH_S = font("medium", 30)
+F_TAG = font("semibold", 24)
 
 
-def placeholder(title, sub, tag, t, tone=(30, 40, 58)):
-    top = tuple(min(255, c + 14) for c in tone)
+def placeholder(title, sub, tag, t, tone=None):
+    tone = tone or mix(INK, INDIGO, 0.3)
+    top = mix(tone, LAVENDER, 0.18)
     im = gradient_bg(W, H, top, BG).convert("RGBA")
     d = ImageDraw.Draw(im, "RGBA")
     # ince çerçeve ve köşe işaretleri
@@ -423,27 +506,49 @@ def placeholder(title, sub, tag, t, tone=(30, 40, 58)):
 # Konuşma metni değiştirilmeden, doğal Türkçe tempoya (~2,3 kelime/sn) göre zamanlandı.
 SUBS = [
     (0.6, 2.0, "Merhaba!"),
-    (2.0, 5.6, "Hiç düşündün mü, şu kocaman dünyada\nhenüz keşfetmediğimiz ne kadar çok yer,"),
+    (2.0, 5.6, "Hiç düşündün mü, şu kocaman dünyada henüz keşfetmediğimiz ne kadar çok yer,"),
     (5.6, 7.8, "tanımadığımız ne kadar çok kültür"),
-    (7.8, 10.3, "ve anlatılmayı bekleyen\nne kadar çok hikâye var?"),
+    (7.8, 10.3, "ve anlatılmayı bekleyen ne kadar çok hikâye var?"),
     (10.5, 12.8, "İşte biz, tam da bunların peşine düşüyoruz!"),
-    (13.0, 17.0, "PerspectivEbu'da önce Türkiye'nin 81 ilini,\n81 günde birlikte keşfedeceğiz."),
+    (13.0, 17.0, "PerspectivEbu'da önce Türkiye'nin 81 ilini, 81 günde birlikte keşfedeceğiz."),
     (17.3, 19.6, "Sonra rotamızı dünyaya çevireceğiz."),
     (19.8, 22.4, "Her gün yeni bir ülkeye konuk olacak;"),
     (22.4, 25.4, "o ülkenin şehirlerini, tarihini, kültürünü,"),
-    (25.4, 28.2, "geleneklerini ve görülmeye değer\ngüzelliklerini tanıyacağız."),
+    (25.4, 28.2, "geleneklerini ve görülmeye değer | güzelliklerini tanıyacağız."),
     (28.6, 30.6, "Bazen şaşıracağız,"),
     (30.6, 32.3, "bazen yeni şeyler öğreneceğiz,"),
-    (32.3, 34.8, "bazen de kendimizi hiç bilmediğimiz\nbir yerde hayal edeceğiz."),
-    (35.2, 37.7, "Üstelik bütün bunları yaparken\nyalnızca nereleri göreceğimizi değil,"),
-    (37.7, 40.2, "oraları özel kılan hikâyeleri de keşfedeceğiz."),
+    (32.3, 34.8, "bazen de kendimizi hiç bilmediğimiz bir yerde hayal edeceğiz."),
+    (35.2, 37.7, "Üstelik bütün bunları yaparken yalnızca nereleri göreceğimizi değil,"),
+    (37.7, 40.2, "oraları özel kılan | hikâyeleri de keşfedeceğiz."),
     (40.6, 42.4, "Hazırsan çantamızı hazırlayalım."),
     (42.4, 44.8, "Çünkü önümüzde kocaman bir dünya var!"),
     (45.2, 47.2, "Benimle bu yolculuğa sen de katıl."),
     (47.6, 48.8, "PerspectivEbu."),
     (48.8, 51.0, "Dünyaya başka bir açıdan bak!"),
 ]
-F_SUBT = font("Inter-SemiBold.otf", 42)
+F_SUBT = font("semibold", 40)
+SUB_MAX_W = W - 2 * 110
+
+
+def split_balanced(text):
+    """Uzun altyazıyı iki satıra, satır uzunlukları birbirine en yakın olacak noktadan böler.
+    Metinde '|' varsa satır oradan kırılır (anlamı bölmemek için elle seçilmiş nokta)."""
+    if "|" in text:
+        return [p.strip() for p in text.split("|")]
+    if ink_width(_MEASURE, text, F_SUBT)[0] <= SUB_MAX_W:
+        return [text]
+    words = text.split()
+    best = None
+    for i in range(1, len(words)):
+        a, b = " ".join(words[:i]), " ".join(words[i:])
+        wa, wb = ink_width(_MEASURE, a, F_SUBT)[0], ink_width(_MEASURE, b, F_SUBT)[0]
+        # Simetri + anlam: noktalama sonrası bölmeyi tercih et, sayıyı sözcüğünden ayırma.
+        bonus = 160 if a[-1] in ",;:" else 0
+        penalty = 400 if words[i - 1].isdigit() else 0
+        score = (max(wa, wb) > SUB_MAX_W, abs(wa - wb) - bonus + penalty)
+        if best is None or score < best[0]:
+            best = (score, [a, b])
+    return best[1]
 
 
 def write_srt(path):
@@ -451,8 +556,8 @@ def write_srt(path):
         ms = int(round(x * 1000))
         return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
     with open(path, "w", encoding="utf-8") as fh:
-        for i, (a, b, s) in enumerate(SUBS, 1):
-            fh.write(f"{i}\n{ts(a)} --> {ts(b)}\n{s}\n\n")
+        for i, (a, b, s) in enumerate(SUBS, 1):  # noqa: B007
+            fh.write(f"{i}\n{ts(a)} --> {ts(b)}\n" + "\n".join(split_balanced(s)) + "\n\n")
 
 
 def draw_subtitle(im, t):
@@ -462,15 +567,17 @@ def draw_subtitle(im, t):
     im = im.convert("RGBA")
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
-    lines = cur[0].split("\n")
-    lh = 56
-    # Reels/Shorts arayüzünün altında kalmaması için güvenli alan: y ~ 1300-1450
-    y0 = 1330 - (len(lines) - 1) * lh / 2
-    for i, line in enumerate(lines):
-        wd = d.textlength(line, font=F_SUBT)
-        x, y = W / 2 - wd / 2, y0 + i * lh
-        d.rounded_rectangle([x - 18, y - 6, x + wd + 18, y + 52], radius=10, fill=(0, 0, 0, 150))
-        d.text((x, y), line, font=F_SUBT, fill=(*TEXT, 255))
+    lines = split_balanced(cur[0])
+    asc, desc = F_SUBT.getmetrics()
+    lh, px, py = 58, 30, 16
+    widest = max(ink_width(d, ln, F_SUBT)[0] for ln in lines)
+    block_h = (len(lines) - 1) * lh + asc + desc
+    # Reels/Shorts arayüzünün altında kalmaması için güvenli alan; blok y=1350 çevresinde ortalanır
+    top = 1350 - block_h / 2
+    d.rounded_rectangle([W / 2 - widest / 2 - px, top - py, W / 2 + widest / 2 + px, top + block_h + py],
+                        radius=14, fill=(*INK, 185))
+    for i, ln in enumerate(lines):
+        text_center(d, W / 2, top + i * lh, ln, F_SUBT, (*TEXT, 255))
     im.alpha_composite(lay)
     return im.convert("RGB")
 
@@ -533,7 +640,7 @@ def build_animatic():
         t = i / FPS
         tag = ""
         if t < 4.0:  # S1a — uzay / bulutlar
-            im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, (24, 34, 56))
+            im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, mix(INK, INDIGO, 0.40))
             tag = "S1 · 0:00"
             if t > 3.4:
                 im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, 3.4, 4.0))
@@ -543,7 +650,7 @@ def build_animatic():
         elif t < 13.0:  # S2a — Türkiye hızlı montaj (her biri 0,5 sn)
             k = min(4, int((t - 10.5) / 0.5))
             ttl, sub = TR_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, (40, 36, 30))
+            im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, mix(INK, CREAM, 0.10))
             tag = "S2 · 0:10"
         elif t < 17.3:  # S2b — 81 GÜNDE 81 İL haritası
             im = frame_map81(t - 13.0)
@@ -554,7 +661,7 @@ def build_animatic():
         elif t < 28.4:  # S3b — dünya montajı + anahtar kelimeler
             k = min(4, int((t - 20.6) / 1.56))
             ttl, sub = WORLD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, (30, 44, 52))
+            im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, mix(INK, INDIGO, 0.28))
             lt = (t - 20.6) - k * 1.56
             a = ease_out(seg(lt, 0.0, 0.35)) * (1 - ease(seg(lt, 1.3, 1.56)))
             key = (k, round(a, 2))
@@ -567,7 +674,7 @@ def build_animatic():
         elif t < 35.0:  # S4a — duygusal montaj (şaşıracağız / öğreneceğiz / hayal edeceğiz)
             k = 0 if t < 30.6 else 1 if t < 32.3 else 2
             ttl, sub = MOOD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, (44, 34, 44))
+            im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, mix(INK, PLUM, 0.75))
             tag = "S4 · 0:28"
         elif t < 40.4:  # S4b — sunucu yeniden kadrajda
             im = frame_char(t - 35.0, 1.0, 1.0, 1.08, 5.4)
@@ -620,6 +727,7 @@ if __name__ == "__main__":
         draw_subtitle(im.convert("RGB"), 23.0).save(os.path.join(OUT, "pv_kw.png"))
         draw_subtitle(frame_char(2, 0, 1.18, 1.18, 1), 6.0).save(os.path.join(OUT, "pv_char.png"))
         sys.exit(0)
-    build_clean_graphics()
+    if not os.environ.get("ONLY_ANIMATIC"):
+        build_clean_graphics()
     build_animatic()
     print("bitti")
