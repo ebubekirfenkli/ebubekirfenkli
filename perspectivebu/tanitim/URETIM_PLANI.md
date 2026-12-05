@@ -1,6 +1,6 @@
 # PerspectivEbu — Kanal Tanıtım Videosu · Üretim Planı
 
-9:16 · 57 sn · Instagram Reels + YouTube Shorts · Türkçe
+9:16 · 57 sn · Instagram Reels + YouTube Shorts + TikTok · Türkçe
 
 ## Paket içeriği (`out/`)
 
@@ -124,6 +124,6 @@ Animatik zaman çizelgesi birebir kullanılır. Yer tutucular gerçek görüntü
 
 ## Dikkat edilmesi gerekenler
 
-- **Yapay zekâ etiketi:** Sunucu gerçekçi bir yapay zekâ karakteri. YouTube, gerçekçi sentetik içerik için yükleme sırasında "değiştirilmiş veya sentetik içerik" beyanı istiyor; Meta da bu tür içerikleri "AI info" etiketiyle işaretliyor. Beyanın yapılması hem kural gereği hem de izleyici güveni için doğru olur.
+- **Yapay zekâ etiketi:** Sunucu gerçekçi bir yapay zekâ karakteri. YouTube, gerçekçi sentetik içerik için yükleme sırasında "değiştirilmiş veya sentetik içerik" beyanı istiyor; Meta bu tür içerikleri "AI info" etiketiyle işaretliyor; TikTok da gerçekçi yapay zekâ içeriği için "AI-generated" etiketini zorunlu tutuyor. Beyanın yapılması hem kural gereği hem de izleyici güveni için doğru olur.
 - **Logo:** Elimizdeki dosya 1536×1024 piksel. 4K kurgu ya da büyük ekran için vektörel (SVG/AI) sürümü gerekir.
-- **Takip daveti:** Final kartında kullanıcı adı @perspectivebu, altında Instagram · YouTube.
+- **Takip daveti:** Final kartında kullanıcı adı @perspectivebu, altında Instagram · YouTube · TikTok.

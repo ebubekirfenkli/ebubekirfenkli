@@ -405,24 +405,34 @@ def frame_world(t, dur=3.5):
 KEYWORDS = ["ÜLKELER", "KÜLTÜRLER", "TARİH", "COĞRAFYA", "KEŞİF"]
 ASCII = {"ÜLKELER": "ulkeler", "KÜLTÜRLER": "kulturler", "TARİH": "tarih", "COĞRAFYA": "cografya", "KEŞİF": "kesif"}
 # Beş kelime aynı puntoda: en uzun kelime (KÜLTÜRLER) güvenli genişliğe göre belirler.
-F_KEY = fit_font("black", 132, max(KEYWORDS, key=len), W - 2 * 100, spacing=6)
 
 
-def keyword_layer(word, a=1.0, dy=0):
+TRACK0, TRACK1 = 8, 20   # harf aralığı sahne boyunca yavaşça açılır (sinematik nefes)
+F_WORD = fit_font("bold", 104, "HİKÂYELER", W - 2 * 110, spacing=TRACK1)
+
+
+def word_layer(items, shadow=True):
+    """Ortak başlık stili: kalın, geniş aralıklı, tam ortalı; altında çizgi yok.
+    items: [(metin, y, alfa, harf_aralığı, renk)]"""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if shadow:  # fotoğraf üstünde okunurluk için yumuşak gölge
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ds = ImageDraw.Draw(sh)
+        for txt, y, a, sp, _ in items:
+            text_center(ds, W / 2, y + 3, txt, F_WORD, (*NAVY, int(150 * a)), spacing=sp)
+        im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
     d = ImageDraw.Draw(im)
-    y = H * 0.40 + dy
-    asc, _ = F_KEY.getmetrics()
-    # okunurluk için yumuşak gölge
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ds = ImageDraw.Draw(sh)
-    text_center(ds, W / 2, y + 4, word, F_KEY, (*NAVY, int(170 * a)), spacing=6)
-    sh = sh.filter(ImageFilter.GaussianBlur(14))
-    im.alpha_composite(sh)
-    text_center(d, W / 2, y, word, F_KEY, (*TEXT, int(255 * a)), spacing=6)
-    bw, gap = 90, 34
-    d.rectangle([W / 2 - bw / 2, y + asc + gap, W / 2 + bw / 2, y + asc + gap + 6], fill=(*ACCENT, int(255 * a)))
+    for txt, y, a, sp, col in items:
+        text_center(d, W / 2, y, txt, F_WORD, (*col, int(255 * a)), spacing=sp)
     return im
+
+
+def track(u):
+    return TRACK0 + (TRACK1 - TRACK0) * ease(max(0.0, min(1.0, u)))
+
+
+def keyword_layer(word, a, lt, dur):
+    return word_layer([(word, H * 0.40, a, track(lt / dur), TEXT)])
 
 
 # ---- Grafik 3: Final ----------------------------------------------------
@@ -433,7 +443,7 @@ FINAL_LINES = [
     ("DÜNYAYA BAŞKA BİR AÇIDAN BAK.", "semibold", 46, 3, "TEXT"),
     ("Bu yolculukta sen de bizimle ol!", "medium", 38, 0, "CYAN"),
     ("@perspectivebu", "semibold", 40, 1, "TEXT"),
-    ("Instagram  ·  YouTube", "medium", 28, 3, "MUTED"),
+    ("Instagram  ·  YouTube  ·  TikTok", "medium", 28, 3, "MUTED"),
 ]
 FINAL_FONTS = [fit_font(r, sz, txt, SAFE_W, sp) for txt, r, sz, sp, _ in FINAL_LINES]
 FINAL_GAPS = [110, 44, 96, 22]   # logo→slogan, slogan→çağrı, çağrı→kullanıcı adı, ad→platformlar
@@ -778,42 +788,34 @@ TOTAL = T_S6 + FINAL_DUR   # 60 sn
 
 # ---- S1: "yer / kültür / hikâye" — konuşmayla eşzamanlı alt alta açılan sözcükler ----
 S1_WORDS = [("YER", 5.0), ("KÜLTÜR", 7.0), ("HİKÂYE", 9.2)]
-F_S1 = fit_font("black", 116, "KÜLTÜR", SAFE_W, spacing=6)
-S1_GAP = 170
+S1_GAP = 160
 
 
 def s1_words_layer(t):
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
     y0 = H * 0.40 - S1_GAP
+    items = []
     for i, (w, ts) in enumerate(S1_WORDS):
-        a = ease_out(seg(t, ts, ts + 0.35))
-        if a <= 0:
-            continue
-        y = y0 + i * S1_GAP + (1 - a) * 28
-        col = ACCENT if i == len(S1_WORDS) - 1 else TEXT
-        text_center(d, W / 2, y, w, F_S1, (*col, int(255 * a)), spacing=6)
-    return im
+        a = ease_out(seg(t, ts, ts + 0.4))
+        if a > 0:
+            items.append((w, y0 + i * S1_GAP + (1 - a) * 20, a, track((t - ts) / 3.0), TEXT))
+    return word_layer(items)
 
 
 # ---- S4b: "nereleri değil, hikâyeleri" — tipografik geçiş ----
-F_S4 = fit_font("black", 124, "HİKÂYELER", SAFE_W, spacing=6)
-F_S4_SMALL = fit_font("semibold", 40, "SADECE NERELER DEĞİL", SAFE_W, spacing=4)
-
-
 def frame_stories(lt):
     t = T_S4B + lt
     im = BG_IMG.copy().convert("RGBA")
-    d = ImageDraw.Draw(im)
-    draw_hud(d, a=ease(seg(lt, 0, 0.5)))
-    a1 = ease_out(seg(t, 37.75, 38.15))
+    draw_hud(ImageDraw.Draw(im), a=ease(seg(lt, 0, 0.5)))
+    items = []
+    a1 = ease_out(seg(t, 37.75, 38.2))
     dim = ease(seg(t, 40.9, 41.6))           # "değil" söylenirken geri çekilir
     if a1 > 0:
         col = tuple(int(TEXT[k] + (MUTED[k] - TEXT[k]) * dim) for k in range(3))
-        text_center(d, W / 2, H * 0.33 + (1 - a1) * 28, "NERELER", F_S4, (*col, int(255 * a1 * (1 - 0.45 * dim))), spacing=6)
-    a2 = ease_out(seg(t, 41.7, 42.1))
+        items.append(("NERELER", H * 0.34 + (1 - a1) * 20, a1 * (1 - 0.5 * dim), track((t - 37.75) / 6.5), col))
+    a2 = ease_out(seg(t, 41.7, 42.15))
     if a2 > 0:
-        text_center(d, W / 2, H * 0.45 + (1 - a2) * 28, "HİKÂYELER", F_S4, (*ACCENT, int(255 * a2)), spacing=6)
+        items.append(("HİKÂYELER", H * 0.34 + 170 + (1 - a2) * 20, a2, track((t - 41.7) / 2.7), TEXT))
+    im.alpha_composite(word_layer(items, shadow=False))
     return im.convert("RGB")
 
 
@@ -822,7 +824,6 @@ def build_animatic():
     silent = path.replace(".mp4", "_sessiz.mp4")
     enc = Enc(silent)
     n = int(TOTAL * FPS)
-    kw_imgs = {}
     tr_step = (T_S2B - T_S2A) / len(TR_PHOTOS)
     kw_step = (T_S4A - T_S3B) / len(WORLD_PHOTOS)
     for i in range(n):
@@ -849,11 +850,8 @@ def build_animatic():
             lt = (t - T_S3B) - k * kw_step
             im = frame_photo(WORLD_PHOTOS[k], lt, kw_step, darken=0.32)
             a = ease_out(seg(lt, 0.0, 0.3)) * (1 - ease(seg(lt, kw_step - 0.25, kw_step)))
-            key = (k, round(a, 2))
-            if key not in kw_imgs:
-                kw_imgs[key] = keyword_layer(KEYWORDS[k], a, (1 - a) * 30)
             im = im.convert("RGBA")
-            im.alpha_composite(kw_imgs[key])
+            im.alpha_composite(keyword_layer(KEYWORDS[k], a, lt, kw_step))
             im = im.convert("RGB")
             tag = "S3 · ANAHTAR KELİMELER"
         elif t < T_S4B:  # S4a — şaşıracağız / öğreneceğiz / hayal edeceğiz
