@@ -8,7 +8,7 @@
   kelime_*.png               : ÜLKELER / KÜLTÜRLER / TARİH / COĞRAFYA / KEŞİF şeffaf yazı katmanları
   altyazi_tr.srt             : Türkçe altyazı
 
-Kullanım: python3 render.py <karakter_video.mp4> <geo_klasoru>
+Kullanım: python3 render.py marka/karakter_referans.mp4 geo
 geo klasörü: turkey.json ve world.json (Natural Earth / world-atlas verisinden).
 """
 import json
