@@ -15,17 +15,21 @@
 
 ## Görsel kimlik
 
-**Renk paleti.** Bütün grafikler, altyazı kutuları ve yer tutucular bu beş renk ve aralarındaki geçiş tonlarıyla çalışır:
+**Renk paleti.** Elektrik mavisi poster estetiği: derin lacivertten çivit-mavisine geçen zemin, üzerinde yumuşak camgöbeği ve mor ışık lekeleri, hafif film greni, pembe vurgu ve buz beyazı yazı. Bu aile logonun camgöbeği-pembe-mor renkleriyle doğal olarak uyumlu.
 
 | Renk | Kod | Kullanım |
 |---|---|---|
-| Mürekkep | `#24201A` | Ana zemin, altyazı kutusu |
-| Derin mor | `#3F2548` | Zemin geçişi, kara parçaları |
-| Çivit | `#35369C` | Türkiye dolgusu, logonun arkasındaki ışık |
-| Lavanta | `#7C679E` | Sınırlar, ikincil yazı |
-| Krem | `#C8C793` | Rota, vurgu, çağrı satırı |
+| Lacivert | `#060A2B` | Ana zemin, altyazı kutusu |
+| Gece mavisi | `#0E1F7A` | Zemin geçişi |
+| Elektrik mavisi | `#2448E8` | Türkiye dolgusu, ışık lekesi, logo arkası ışık |
+| Camgöbeği | `#3FCBF5` | Işık lekesi, çağrı satırı |
+| Mor | `#7B5CF2` | Işık lekesi, ikincil yazının tonu |
+| Pembe | `#FF8ED3` | Rota, vurgu çizgileri, sahne etiketleri |
+| Buz beyazı | `#E2EBFF` | Başlıklar ve altyazı |
 
-Video renk düzenlemesi (color grade) aynı yöne gitmeli: gölgeler mor-çivit, parlak alanlar krem. Görüntülere hafif "teal-orange" yerine "indigo-cream" bir LUT uygulanması tutarlılığı sağlar.
+Finalde posterlerdeki ince çizgi + halka öğesi var; ekranın üstünde ve altında simetrik olarak yer alıyor.
+
+**Renk düzenlemesi.** Karakterin mevcut videosu sıcak amber ışıkta; mavi paletle yan yana sert bir geçiş yaratıyor. İki çözüm var: karakter kartı soğuk mavi-mor kenar ışığıyla üretilir (önerilen), ya da kurguda karakter çekimlerine gölgeleri çivit, parlak alanları buz beyazına çeken bir renk düzenlemesi uygulanır. Stok görüntülere de aynı düzenleme uygulanmalı.
 
 **Yazı tipi.** Hedef font Gotham. Gotham ücretli ve lisanslı bir font (Hoefler&Co / Monotype), bu yüzden pakette yok. Lisanslı dosyalar `fonts/` klasörüne şu adlarla konursa `render.py` onları kendiliğinden kullanır: `Gotham-Black.otf`, `Gotham-Bold.otf`, `Gotham-Medium.otf`, `Gotham-Book.otf`. O zamana kadar geometrik yapısı Gotham'a en yakın açık lisanslı font olan **Montserrat** (SIL OFL) kullanılıyor.
 
@@ -68,9 +72,9 @@ Elimizdeki referans yalnızca yüz yakın planı: 16:9, 8 sn, kıyafet görünm�
 
 Karakter referanslı bir görsel modeliyle (ör. Flux Kontext, Midjourney karakter referansı, Gemini görsel düzenleme) referans kareden 3 görsel üret: yakın plan, göğüs planı, bel planı. Hepsi 9:16, aynı kıyafet ve aynı ışıkla.
 
-Önerilen kıyafet ve ortam (gezgin kimliği, marka renkleriyle uyumlu):
+Önerilen kıyafet ve ortam (gezgin kimliği, mavi paletle uyumlu):
 
-> Same woman as reference image, identical face, honey-blonde layered hair with curtain bangs, amber-brown eyes. Wearing a sand-beige lightweight utility jacket over a plain white t-shirt, thin leather backpack strap on one shoulder. Warm golden-hour side light, softly blurred background of an old stone street at dusk. Vertical 9:16, medium shot, looking directly into the camera, natural skin texture, cinematic, photorealistic.
+> Same woman as reference image, identical face, honey-blonde layered hair with curtain bangs, amber-brown eyes. Wearing a deep navy lightweight utility jacket over a plain white t-shirt, thin leather backpack strap on one shoulder. Cool blue-violet rim light with soft cyan fill, softly blurred background of an old stone street at blue hour. Vertical 9:16, medium shot, looking directly into the camera, natural skin texture, cinematic, photorealistic.
 
 ### 2. Seslendirme
 

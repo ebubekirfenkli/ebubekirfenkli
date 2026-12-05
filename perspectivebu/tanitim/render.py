@@ -29,26 +29,30 @@ CHAR_VIDEO = sys.argv[1]
 GEO = sys.argv[2]
 
 # ---- Marka paleti -------------------------------------------------------
-# Ana renkler (referans palet) ve aralarındaki geçiş tonları.
-INK = (0x24, 0x20, 0x1A)       # #24201A  zemin
-PLUM = (0x3F, 0x25, 0x48)      # #3F2548  derin mor
-INDIGO = (0x35, 0x36, 0x9C)    # #35369C  çivit
-LAVENDER = (0x7C, 0x67, 0x9E)  # #7C679E  lavanta
-CREAM = (0xC8, 0xC7, 0x93)     # #C8C793  krem (vurgu)
+# Referans: elektrik mavisi poster estetiği. Derin lacivertten çivit-mavisine geçiş,
+# camgöbeği ve mor ışık lekeleri, pembe vurgu, buz beyazı yazı. Logo renkleriyle
+# (camgöbeği-pembe-mor) aynı aileden.
+NAVY = (0x06, 0x0A, 0x2B)      # #060A2B  zemin
+MIDNIGHT = (0x0E, 0x1F, 0x7A)  # #0E1F7A  zemin geçişi
+ROYAL = (0x24, 0x48, 0xE8)     # #2448E8  elektrik mavisi
+CYAN = (0x3F, 0xCB, 0xF5)      # #3FCBF5  camgöbeği
+VIOLET = (0x7B, 0x5C, 0xF2)    # #7B5CF2  mor
+PINK = (0xFF, 0x8E, 0xD3)      # #FF8ED3  pembe vurgu
+ICE = (0xE2, 0xEB, 0xFF)       # #E2EBFF  buz beyazı (yazı)
 
 
 def mix(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
-BG = INK
-BG2 = mix(INK, PLUM, 0.55)          # zemin geçişinin üst tonu
-LAND = mix(INK, PLUM, 0.75)
-LAND_EDGE = mix(PLUM, LAVENDER, 0.55)
-TR_FILL = mix(PLUM, INDIGO, 0.70)
-ACCENT = CREAM
-TEXT = mix(CREAM, (255, 255, 255), 0.55)   # okunurluk için kremin açık tonu
-MUTED = mix(LAVENDER, CREAM, 0.35)
+BG = NAVY
+BG2 = MIDNIGHT
+LAND = mix(NAVY, MIDNIGHT, 0.85)
+LAND_EDGE = mix(MIDNIGHT, CYAN, 0.35)
+TR_FILL = ROYAL
+ACCENT = PINK
+TEXT = ICE
+MUTED = mix(VIOLET, ICE, 0.5)
 
 # ---- Yazı tipi ------------------------------------------------------------
 # Gotham lisanslı bir fonttur. Lisanslı .otf dosyaları fonts/ klasörüne konursa
@@ -96,8 +100,46 @@ def gradient_bg(w=W, h=H, top=BG2, bottom=BG):
     return Image.fromarray(arr, "RGB")
 
 
-BG_IMG = gradient_bg()
-BG_IMG_SS = gradient_bg(W * SS, H * SS)
+def poster_bg(w=W, h=H, top=BG2, bottom=BG):
+    """Dikey geçiş + yumuşak camgöbeği / mor / mavi ışık lekeleri (poster dokusu)."""
+    base = np.array(gradient_bg(w, h, top, bottom)).astype(np.float32)
+    sw, sh = max(8, w // 8), max(8, h // 8)
+    orbs = [((0.80, 0.16), 0.42, CYAN, 0.30), ((0.18, 0.80), 0.50, VIOLET, 0.34), ((0.50, 0.48), 0.38, ROYAL, 0.22)]
+    for (cx, cy), r, col, a in orbs:
+        m = Image.new("L", (sw, sh), 0)
+        ImageDraw.Draw(m).ellipse([(cx - r) * sw, cy * sh - r * sw, (cx + r) * sw, cy * sh + r * sw], fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(sw * 0.16)).resize((w, h), Image.BICUBIC)
+        k = (np.array(m).astype(np.float32) / 255.0 * a)[..., None]
+        base = base * (1 - k) + np.array(col, np.float32) * k
+    return Image.fromarray(np.clip(base, 0, 255).astype(np.uint8), "RGB")
+
+
+BG_IMG = poster_bg()
+BG_IMG_SS = poster_bg(W * SS, H * SS)
+_BG_CACHE = {}
+
+
+def cached_bg(top, bottom):
+    key = (top, bottom)
+    if key not in _BG_CACHE:
+        _BG_CACHE[key] = poster_bg(W, H, top, bottom)
+    return _BG_CACHE[key]
+
+
+def tr_upper(s):
+    """Türkçe büyük harf: i→İ, ı→I (Python'un upper() işlevi i'yi I yapar)."""
+    return s.replace("i", "İ").replace("ı", "I").upper()
+
+
+def draw_hud(d, top=150, bottom=H - 150, length=200, color=None, a=1.0):
+    """Posterlerdeki ince çizgi + halka öğesi; yatayda tam ortada, üstte ve altta simetrik."""
+    col = with_alpha(color or MUTED, 0.55 * a)
+    r = 11
+    for y, sgn in ((top, 1), (bottom, -1)):
+        d.ellipse([W / 2 - r, y - r, W / 2 + r, y + r], outline=col, width=2)
+        d.line([(W / 2, y + sgn * r), (W / 2, y + sgn * length)], fill=col, width=2)
+        d.line([(W / 2 - 70, y), (W / 2 - r - 10, y)], fill=col, width=2)
+        d.line([(W / 2 + r + 10, y), (W / 2 + 70, y)], fill=col, width=2)
 
 
 def ink_width(draw, s, f, spacing=0):
@@ -350,7 +392,7 @@ def frame_world(t, dur=3.5):
             r = 7 * SS
             d.ellipse([b[0] - r, b[1] - r, b[0] + r, b[1] + r], fill=with_alpha(ACCENT, 1))
             a_l = ease(seg(t, st + 1.0, st + 1.4))
-            lab = name.upper()
+            lab = tr_upper(name)
             tw = d.textlength(lab, font=F_DEST)
             off = {"R": (12, 4), "L": (-12 - tw / SS, 4), "BR": (10, 10), "TL": (-12 - tw / SS, -36)}[anc]
             d.text((b[0] + off[0] * SS, b[1] + off[1] * SS), lab, font=F_DEST, fill=with_alpha(TEXT, a_l))
@@ -374,7 +416,7 @@ def keyword_layer(word, a=1.0, dy=0):
     # okunurluk için yumuşak gölge
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ds = ImageDraw.Draw(sh)
-    text_center(ds, W / 2, y + 4, word, F_KEY, (*INK, int(170 * a)), spacing=6)
+    text_center(ds, W / 2, y + 4, word, F_KEY, (*NAVY, int(170 * a)), spacing=6)
     sh = sh.filter(ImageFilter.GaussianBlur(14))
     im.alpha_composite(sh)
     text_center(d, W / 2, y, word, F_KEY, (*TEXT, int(255 * a)), spacing=6)
@@ -389,7 +431,7 @@ LOGO_W = W - 2 * 90   # iki yanda eşit boşluk
 LOGO_IMG = LOGO.resize((LOGO_W, round(LOGO.height * LOGO_W / LOGO.width)), Image.LANCZOS)
 FINAL_LINES = [
     ("DÜNYAYA BAŞKA BİR AÇIDAN BAK.", "semibold", 46, 3, "TEXT"),
-    ("Bu yolculukta sen de bizimle ol!", "medium", 38, 0, "CREAM"),
+    ("Bu yolculukta sen de bizimle ol!", "medium", 38, 0, "CYAN"),
     ("@perspectivebu", "semibold", 40, 1, "TEXT"),
     ("Instagram  ·  YouTube", "medium", 28, 3, "MUTED"),
 ]
@@ -413,7 +455,7 @@ FINAL_YS = final_layout()
 
 
 def frame_final(t, placeholder=True):
-    colors = {"TEXT": TEXT, "CREAM": CREAM, "MUTED": MUTED}
+    colors = {"TEXT": TEXT, "CYAN": CYAN, "MUTED": MUTED}
     im = BG_IMG.copy().convert("RGBA")
     # logonun arkasında çivit-lavanta yumuşak ışık
     a_glow = ease(seg(t, 0, 1.4))
@@ -421,9 +463,10 @@ def frame_final(t, placeholder=True):
     dg = ImageDraw.Draw(glow)
     cy = FINAL_YS[0] + LOGO_IMG.height / 2
     rr = 360 + 24 * ease(seg(t, 0, 6))
-    dg.ellipse([W / 2 - rr, cy - rr * 0.7, W / 2 + rr, cy + rr * 0.7], fill=(*INDIGO, int(70 * a_glow)))
+    dg.ellipse([W / 2 - rr, cy - rr * 0.7, W / 2 + rr, cy + rr * 0.7], fill=(*ROYAL, int(70 * a_glow)))
     glow = glow.filter(ImageFilter.GaussianBlur(110))
     im.alpha_composite(glow)
+    draw_hud(ImageDraw.Draw(im, "RGBA"), a=a_glow)
 
     # logo: netleşerek ve hafifçe büyüyerek belirir (renk ve biçim değişmez)
     a_l = ease_out(seg(t, 0.2, 1.4))
@@ -447,7 +490,7 @@ def frame_final(t, placeholder=True):
             text_center(d, W / 2, FINAL_YS[i + 1] + (1 - a) * 20, txt, f, with_alpha(colors[col], a), spacing=sp)
     fade = ease(seg(t, 9.2, 10.0))
     if fade > 0:
-        d.rectangle([0, 0, W, H], fill=(*INK, int(255 * fade)))
+        d.rectangle([0, 0, W, H], fill=(*NAVY, int(255 * fade)))
     return im.convert("RGB")
 
 
@@ -485,9 +528,9 @@ F_TAG = font("semibold", 24)
 
 
 def placeholder(title, sub, tag, t, tone=None):
-    tone = tone or mix(INK, INDIGO, 0.3)
-    top = mix(tone, LAVENDER, 0.18)
-    im = gradient_bg(W, H, top, BG).convert("RGBA")
+    tone = tone or mix(NAVY, ROYAL, 0.3)
+    top = mix(tone, VIOLET, 0.18)
+    im = cached_bg(top, BG).convert("RGBA")
     d = ImageDraw.Draw(im, "RGBA")
     # ince çerçeve ve köşe işaretleri
     m, L = 60, 50
@@ -576,7 +619,7 @@ def draw_subtitle(im, t):
     # Reels/Shorts arayüzünün altında kalmaması için güvenli alan; blok y=1350 çevresinde ortalanır
     top = 1350 - block_h / 2
     d.rounded_rectangle([W / 2 - widest / 2 - px, top - py, W / 2 + widest / 2 + px, top + block_h + py],
-                        radius=14, fill=(*INK, 185))
+                        radius=14, fill=(*NAVY, 185))
     for i, ln in enumerate(lines):
         text_center(d, W / 2, top + i * lh, ln, F_SUBT, (*TEXT, 255))
     im.alpha_composite(lay)
@@ -591,15 +634,26 @@ def draw_scene_tag(im, label):
 
 
 # ---- Encoder ------------------------------------------------------------
+_rng = np.random.default_rng(7)
+GRAIN = [_rng.normal(0, 6, (H, W, 1)).astype(np.int16) for _ in range(6)]
+
+
 class Enc:
+    n = 0
+
     def __init__(self, path):
         self.p = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
              "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
              "-movflags", "+faststart", path], stdin=subprocess.PIPE)
 
-    def put(self, im):
-        self.p.stdin.write(im.convert("RGB").tobytes())
+    def put(self, im, grain=True):
+        arr = np.asarray(im.convert("RGB"))
+        if grain:
+            g = GRAIN[Enc.n % len(GRAIN)]
+            Enc.n += 1
+            arr = np.clip(arr.astype(np.int16) + g, 0, 255).astype(np.uint8)
+        self.p.stdin.write(arr.tobytes())
 
     def close(self):
         self.p.stdin.close()
@@ -641,7 +695,7 @@ def build_animatic():
         t = i / FPS
         tag = ""
         if t < 4.0:  # S1a — uzay / bulutlar
-            im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, mix(INK, INDIGO, 0.40))
+            im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, mix(NAVY, ROYAL, 0.40))
             tag = "S1 · 0:00"
             if t > 3.4:
                 im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, 3.4, 4.0))
@@ -651,7 +705,7 @@ def build_animatic():
         elif t < 13.0:  # S2a — Türkiye hızlı montaj (her biri 0,5 sn)
             k = min(4, int((t - 10.5) / 0.5))
             ttl, sub = TR_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, mix(INK, CREAM, 0.10))
+            im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, mix(NAVY, CYAN, 0.10))
             tag = "S2 · 0:10"
         elif t < 17.3:  # S2b — 81 GÜNDE 81 İL haritası
             im = frame_map81(t - 13.0)
@@ -662,7 +716,7 @@ def build_animatic():
         elif t < 28.4:  # S3b — dünya montajı + anahtar kelimeler
             k = min(4, int((t - 20.6) / 1.56))
             ttl, sub = WORLD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, mix(INK, INDIGO, 0.28))
+            im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, mix(NAVY, ROYAL, 0.28))
             lt = (t - 20.6) - k * 1.56
             a = ease_out(seg(lt, 0.0, 0.35)) * (1 - ease(seg(lt, 1.3, 1.56)))
             key = (k, round(a, 2))
@@ -675,7 +729,7 @@ def build_animatic():
         elif t < 35.0:  # S4a — duygusal montaj (şaşıracağız / öğreneceğiz / hayal edeceğiz)
             k = 0 if t < 30.6 else 1 if t < 32.3 else 2
             ttl, sub = MOOD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, mix(INK, PLUM, 0.75))
+            im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, mix(NAVY, MIDNIGHT, 0.75))
             tag = "S4 · 0:28"
         elif t < 40.4:  # S4b — sunucu yeniden kadrajda
             im = frame_char(t - 35.0, 1.0, 1.0, 1.08, 5.4)
