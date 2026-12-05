@@ -1,1 +1,3 @@
 __pycache__/
+# Render edilen videolar git dışında tutulur (render.py ile yeniden üretilir)
+perspectivebu/tanitim/out/*.mp4
