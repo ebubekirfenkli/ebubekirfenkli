@@ -553,6 +553,65 @@ def placeholder(title, sub, tag, t, tone=None):
     return im.convert("RGB")
 
 
+# ---- Fotoğraf çekimleri (Ken Burns) -------------------------------------
+GORSEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gorsel")
+# ad: (odak x0, odak y0, odak x1, odak y1, zoom başlangıç, zoom bitiş)  — odak, kadraj merkezinin
+# fotoğraftaki yeri (0–1). Yatay fotoğraflarda dikey kesit konunun üstüne oturtuldu.
+PHOTOS = {
+    "s1_dunya": (0.50, 0.55, 0.50, 0.52, 1.00, 1.14),
+    "s2_kapadokya": (0.50, 0.55, 0.52, 0.52, 1.00, 1.08),
+    "s2_istanbul": (0.36, 0.50, 0.40, 0.50, 1.04, 1.00),
+    "s2_karadeniz": (0.72, 0.50, 0.76, 0.48, 1.00, 1.07),
+    "s2_pamukkale": (0.50, 0.55, 0.50, 0.50, 1.06, 1.00),
+    "s2_mardin": (0.50, 0.45, 0.50, 0.42, 1.08, 1.14),
+    "s3_japonya": (0.55, 0.45, 0.58, 0.42, 1.00, 1.08),
+    "s3_italya": (0.45, 0.45, 0.48, 0.45, 1.00, 1.06),
+    "s3_isvicre": (0.62, 0.50, 0.58, 0.50, 1.00, 1.06),
+    "s3_afrika": (0.52, 0.55, 0.48, 0.55, 1.06, 1.00),
+    "s3_guney_amerika": (0.45, 0.60, 0.48, 0.56, 1.00, 1.08),
+    "s4_fenerler": (0.50, 0.40, 0.52, 0.36, 1.00, 1.08),
+    "s4_harita": (0.48, 0.50, 0.50, 0.48, 1.08, 1.00),
+    "s4_ufuk": (0.55, 0.45, 0.52, 0.45, 1.00, 1.07),
+}
+HEADROOM = 1.25
+_PHOTO_CACHE = {}
+
+
+def grade_photo(im):
+    """Fotoğrafı paletle buluşturan hafif renk düzenlemesi: gölgeler gece mavisine, parlak
+    alanlar buz beyazına çok az kayar; doygunluk biraz düşer. Doğal renkler korunur."""
+    a = np.asarray(im.convert("RGB")).astype(np.float32) / 255.0
+    lum = (a * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=2, keepdims=True)
+    a = lum + (a - lum) * 0.9
+    sh = (1 - lum) ** 2 * 0.22
+    hi = lum ** 3 * 0.08
+    a = a * (1 - sh - hi) + np.array(MIDNIGHT, np.float32) / 255 * sh + np.array(ICE, np.float32) / 255 * hi
+    return Image.fromarray(np.clip(a * 255, 0, 255).astype(np.uint8), "RGB")
+
+
+def photo_base(name):
+    if name not in _PHOTO_CACHE:
+        im = Image.open(os.path.join(GORSEL, name + ".jpg")).convert("RGB")
+        sc = max(W / im.width, H / im.height) * HEADROOM
+        im = im.resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
+        _PHOTO_CACHE[name] = grade_photo(im)
+    return _PHOTO_CACHE[name]
+
+
+def frame_photo(name, lt, dur, darken=0.0):
+    fx0, fy0, fx1, fy1, z0, z1 = PHOTOS[name]
+    u = max(0.0, min(1.0, lt / dur))
+    fx, fy, z = fx0 + (fx1 - fx0) * u, fy0 + (fy1 - fy0) * u, z0 + (z1 - z0) * u
+    base = photo_base(name)
+    cw, ch = W * HEADROOM / z, H * HEADROOM / z
+    cx = min(max(fx * base.width, cw / 2), base.width - cw / 2)
+    cy = min(max(fy * base.height, ch / 2), base.height - ch / 2)
+    im = base.resize((W, H), Image.BICUBIC, box=(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2))
+    if darken > 0:  # üstüne büyük yazı gelen sahnelerde okunurluk için lacivert perde
+        im = Image.blend(im, Image.new("RGB", (W, H), NAVY), darken)
+    return im
+
+
 # ---- Altyazı ------------------------------------------------------------
 # Konuşma metni değiştirilmeden, doğal Türkçe tempoya (~2,3 kelime/sn) göre zamanlandı.
 # Zamanlar seslendirme dosyasındaki (ses/seslendirme.mp3) duraklamalardan ölçüldü
@@ -698,6 +757,9 @@ MOOD_SHOTS = [
 ]
 
 
+TR_PHOTOS = ["s2_kapadokya", "s2_istanbul", "s2_karadeniz", "s2_pamukkale", "s2_mardin"]
+WORLD_PHOTOS = ["s3_japonya", "s3_italya", "s3_isvicre", "s3_afrika", "s3_guney_amerika"]
+MOOD_PHOTOS = ["s4_fenerler", "s4_harita", "s4_ufuk"]
 VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ses", "seslendirme.mp3")
 
 # Sahne sınırları seslendirmeye göre (saniye). Her geçiş bir cümle sınırına denk gelir.
@@ -715,17 +777,17 @@ TOTAL = T_S6 + FINAL_DUR   # 60 sn
 
 
 def build_animatic():
-    path = os.path.join(OUT, "animatik_tanitim_9x16.mp4")
+    path = os.path.join(OUT, "tanitim_taslak_9x16.mp4")
     silent = path.replace(".mp4", "_sessiz.mp4")
     enc = Enc(silent)
     n = int(TOTAL * FPS)
     kw_imgs = {}
-    tr_step = (T_S2B - T_S2A) / len(TR_SHOTS)
-    kw_step = (T_S4A - T_S3B) / len(WORLD_SHOTS)
+    tr_step = (T_S2B - T_S2A) / len(TR_PHOTOS)
+    kw_step = (T_S4A - T_S3B) / len(WORLD_PHOTOS)
     for i in range(n):
         t = i / FPS
-        if t < T_S1B:  # S1a — uzay / bulutlar
-            im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, mix(NAVY, ROYAL, 0.40))
+        if t < T_S1B:  # S1a — uzaydan Dünya
+            im = frame_photo("s1_dunya", t, T_S1B)
             tag = "S1 · 0:00"
             if t > T_S1B - 0.6:
                 im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, T_S1B - 0.6, T_S1B))
@@ -733,9 +795,8 @@ def build_animatic():
             im = frame_char(t - T_S1B, 0, 1.0, 1.08, T_S2A - T_S1B)
             tag = "S1 · SUNUCU"
         elif t < T_S2B:  # S2a — Türkiye hızlı montajı
-            k = min(len(TR_SHOTS) - 1, int((t - T_S2A) / tr_step))
-            ttl, sub = TR_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, mix(NAVY, CYAN, 0.10))
+            k = min(len(TR_PHOTOS) - 1, int((t - T_S2A) / tr_step))
+            im = frame_photo(TR_PHOTOS[k], (t - T_S2A) - k * tr_step, tr_step)
             tag = "S2 · 0:11"
         elif t < T_S3A:  # S2b — 81 GÜNDE 81 İL haritası
             im = frame_map81(t - T_S2B)
@@ -744,10 +805,9 @@ def build_animatic():
             im = frame_world(t - T_S3A)
             tag = "S3 · 0:19"
         elif t < T_S4A:  # S3b — dünya montajı + anahtar kelimeler
-            k = min(len(WORLD_SHOTS) - 1, int((t - T_S3B) / kw_step))
-            ttl, sub = WORLD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, mix(NAVY, ROYAL, 0.28))
+            k = min(len(WORLD_PHOTOS) - 1, int((t - T_S3B) / kw_step))
             lt = (t - T_S3B) - k * kw_step
+            im = frame_photo(WORLD_PHOTOS[k], lt, kw_step, darken=0.32)
             a = ease_out(seg(lt, 0.0, 0.3)) * (1 - ease(seg(lt, kw_step - 0.25, kw_step)))
             key = (k, round(a, 2))
             if key not in kw_imgs:
@@ -757,9 +817,12 @@ def build_animatic():
             im = im.convert("RGB")
             tag = "S3 · ANAHTAR KELİMELER"
         elif t < T_S4B:  # S4a — şaşıracağız / öğreneceğiz / hayal edeceğiz
-            k = 0 if t < 31.9 else 1 if t < 33.75 else 2
-            ttl, sub = MOOD_SHOTS[k]
-            im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, mix(NAVY, MIDNIGHT, 0.75))
+            bounds = [T_S4A, 31.9, 33.75, T_S4B]
+            k = 0 if t < bounds[1] else 1 if t < bounds[2] else 2
+            im = frame_photo(MOOD_PHOTOS[k], t - bounds[k], bounds[k + 1] - bounds[k])
+            if k > 0 and t - bounds[k] < 0.25:  # yumuşak geçiş
+                prev = frame_photo(MOOD_PHOTOS[k - 1], bounds[k] - bounds[k - 1], bounds[k] - bounds[k - 1])
+                im = crossfade(prev, im, (t - bounds[k]) / 0.25)
             tag = "S4 · 0:30"
         elif t < T_S5:  # S4b — sunucu yeniden kadrajda
             im = frame_char(t - T_S4B, 1.0, 1.0, 1.08, T_S5 - T_S4B)
@@ -775,7 +838,6 @@ def build_animatic():
             tag = "S6 · 0:51 · FİNAL"
         if t < T_S6:  # finalde marka adı ve slogan zaten ekranda yazılı; altyazı tekrar etmez
             im = draw_subtitle(im, t)
-        im = draw_scene_tag(im, tag + "   ·   ANİMATİK")
         enc.put(im)
         if i % 300 == 0:
             print(f"animatik {t:5.1f}s", flush=True)
