@@ -402,13 +402,18 @@ def frame_world(t, dur=3.5):
 
 
 # ---- Kelime katmanları --------------------------------------------------
-KEYWORDS = ["ÜLKELER", "KÜLTÜRLER", "TARİH", "COĞRAFYA", "KEŞİF"]
-ASCII = {"ÜLKELER": "ulkeler", "KÜLTÜRLER": "kulturler", "TARİH": "tarih", "COĞRAFYA": "cografya", "KEŞİF": "kesif"}
-# Beş kelime aynı puntoda: en uzun kelime (KÜLTÜRLER) güvenli genişliğe göre belirler.
+# Konuşmadaki sözcüklerin birebir karşılığı; her biri o sözcüğün söylendiği anda belirir.
+# "o ülkenin şehirlerini, tarihini, kültürünü, geleneklerini ve görülmeye değer güzelliklerini"
+# Zamanlar seslendirmenin enerji eğrisindeki hece boşluklarından ölçüldü.
+KEYWORDS = ["ŞEHİRLER", "TARİH", "KÜLTÜR", "GELENEKLER", "GÜZELLİKLER"]
+KW_ON = [24.70, 25.54, 26.30, 27.05, 28.95]      # sözcüğün belirdiği an
+KW_CUTS = [23.9, 25.54, 26.30, 27.05, 28.95, 30.5]  # fotoğraf geçişleri (sözcükle aynı anda)
+ASCII = {"ŞEHİRLER": "sehirler", "TARİH": "tarih", "KÜLTÜR": "kultur", "GELENEKLER": "gelenekler", "GÜZELLİKLER": "guzellikler"}
+# Bütün başlıklar aynı puntoda: en uzun sözcük (GÜZELLİKLER) güvenli genişliğe göre belirler.
 
 
 TRACK0, TRACK1 = 8, 20   # harf aralığı sahne boyunca yavaşça açılır (sinematik nefes)
-F_WORD = fit_font("bold", 104, "HİKÂYELER", W - 2 * 110, spacing=TRACK1)
+F_WORD = fit_font("bold", 104, "GÜZELLİKLER", W - 2 * 110, spacing=TRACK1)
 
 
 def word_layer(items, shadow=True):
@@ -768,8 +773,10 @@ MOOD_SHOTS = [
 
 
 TR_PHOTOS = ["s2_kapadokya", "s2_istanbul", "s2_karadeniz", "s2_pamukkale", "s2_mardin"]
-WORLD_PHOTOS = ["s3_japonya", "s3_italya", "s3_isvicre", "s3_afrika", "s3_guney_amerika"]
-MOOD_PHOTOS = ["s4_fenerler", "s4_harita", "s4_ufuk"]
+# Fotoğraf, üstündeki sözcükle anlamca eşleşir: şehirler→İtalya, tarih→Machu Picchu,
+# kültür→Japonya sokağı, gelenekler→fener festivali, güzellikler→İsviçre Alpleri.
+WORLD_PHOTOS = ["s3_italya", "s3_guney_amerika", "s3_japonya", "s4_fenerler", "s3_isvicre"]
+MOOD_PHOTOS = ["s3_afrika", "s4_harita", "s4_ufuk"]   # şaşıracağız / öğreneceğiz / hayal edeceğiz
 VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ses", "seslendirme.mp3")
 
 # Sahne sınırları seslendirmeye göre (saniye). Her geçiş bir cümle sınırına denk gelir.
@@ -825,7 +832,6 @@ def build_animatic():
     enc = Enc(silent)
     n = int(TOTAL * FPS)
     tr_step = (T_S2B - T_S2A) / len(TR_PHOTOS)
-    kw_step = (T_S4A - T_S3B) / len(WORLD_PHOTOS)
     for i in range(n):
         t = i / FPS
         if t < T_S2A:  # S1 — uzaydan Dünya; "yer / kültür / hikâye" sözcükleri
@@ -846,12 +852,13 @@ def build_animatic():
             im = frame_world(t - T_S3A)
             tag = "S3 · 0:19"
         elif t < T_S4A:  # S3b — dünya montajı + anahtar kelimeler
-            k = min(len(WORLD_PHOTOS) - 1, int((t - T_S3B) / kw_step))
-            lt = (t - T_S3B) - k * kw_step
-            im = frame_photo(WORLD_PHOTOS[k], lt, kw_step, darken=0.32)
-            a = ease_out(seg(lt, 0.0, 0.3)) * (1 - ease(seg(lt, kw_step - 0.25, kw_step)))
+            k = max(i for i in range(len(KEYWORDS)) if t >= KW_CUTS[i])
+            lt, dur = t - KW_CUTS[k], KW_CUTS[k + 1] - KW_CUTS[k]
+            im = frame_photo(WORLD_PHOTOS[k], lt, dur, darken=0.32)
+            on = KW_ON[k] - KW_CUTS[k]
+            a = ease_out(seg(lt, on, on + 0.2)) * (1 - ease(seg(lt, dur - 0.12, dur)))
             im = im.convert("RGBA")
-            im.alpha_composite(keyword_layer(KEYWORDS[k], a, lt, kw_step))
+            im.alpha_composite(keyword_layer(KEYWORDS[k], a, lt - on, dur - on))
             im = im.convert("RGB")
             tag = "S3 · ANAHTAR KELİMELER"
         elif t < T_S4B:  # S4a — şaşıracağız / öğreneceğiz / hayal edeceğiz
@@ -903,7 +910,7 @@ def build_clean_graphics():
         enc.put(frame_final(i / FPS, placeholder=True))
     enc.close()
     for i, w in enumerate(KEYWORDS):
-        keyword_layer(w).save(os.path.join(OUT, f"kelime_{i + 1}_{ASCII[w]}.png"))
+        keyword_layer(w, 1.0, 1.0, 1.0).save(os.path.join(OUT, f"kelime_{i + 1}_{ASCII[w]}.png"))
 
 
 if __name__ == "__main__":
