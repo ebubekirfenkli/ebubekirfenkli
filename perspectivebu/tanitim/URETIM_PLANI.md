@@ -29,9 +29,14 @@
 
 Finalde posterlerdeki ince çizgi + halka öğesi var; ekranın üstünde ve altında simetrik olarak yer alıyor.
 
-**Renk düzenlemesi.** Karakterin mevcut videosu sıcak amber ışıkta; mavi paletle yan yana sert bir geçiş yaratıyor. İki çözüm var: karakter kartı soğuk mavi-mor kenar ışığıyla üretilir (önerilen), ya da kurguda karakter çekimlerine gölgeleri çivit, parlak alanları buz beyazına çeken bir renk düzenlemesi uygulanır. Stok görüntülere de aynı düzenleme uygulanmalı.
+**Renk düzenlemesi.** Karakterin mevcut videosu sıcak amber ışıkta çekilmiş. Animatikte karakter çekimlerine soğuk bir düzenleme uygulandı: gölgeler çivite, orta tonlar hafif maviye çekildi. Yüz, saç ve göz rengi korundu; ten tonu parlak alanlarda doğal kalıyor. Yeni karakter çekimleri üretilirken soğuk mavi-mor ışık istenirse bu düzenlemeye gerek kalmaz. Stok görüntülere de aynı yönde bir renk düzenlemesi uygulanmalı.
 
-**Yazı tipi.** Hedef font Gotham. Gotham ücretli ve lisanslı bir font (Hoefler&Co / Monotype), bu yüzden pakette yok. Lisanslı dosyalar `fonts/` klasörüne şu adlarla konursa `render.py` onları kendiliğinden kullanır: `Gotham-Black.otf`, `Gotham-Bold.otf`, `Gotham-Medium.otf`, `Gotham-Book.otf`. O zamana kadar geometrik yapısı Gotham'a en yakın açık lisanslı font olan **Montserrat** (SIL OFL) kullanılıyor.
+**Yazı tipi.** Hedef font Gotham. Gönderilen Gotham paketi (freefontsfamily.com kaynaklı) iki nedenle kullanılmadı:
+
+1. **Türkçe karakterleri eksik:** Dosyaların hiçbirinde Ğ, ğ, Ş, ş ve İ yok. Bu karakterler videoda kutucuk olarak çıkardı ("81 GÜNDE 81 İL", "DÜNYAYA BAŞKA BİR AÇIDAN BAK" gibi).
+2. **Lisans:** Gotham ücretli bir font (Hoefler&Co / Monotype). Ücretsiz font sitelerindeki kopyalar resmî lisans içermez; markalı ticari bir videoda kullanılması hukuki risk taşır.
+
+Lisanslı ve Türkçe karakterleri eksiksiz bir Gotham alındığında dosyalar `fonts/` klasörüne şu adlarla konur ve `render.py` onları kendiliğinden kullanır: `Gotham-Black.otf`, `Gotham-Bold.otf`, `Gotham-Medium.otf`, `Gotham-Book.otf`. Satın almadan önce Türkçe karakter desteği kontrol edilmeli. O zamana kadar geometrik yapısı Gotham'a en yakın açık lisanslı font olan **Montserrat** (SIL OFL) kullanılıyor; Türkçe karakterlerin tamamını içeriyor.
 
 **Satır simetrisi.**
 - Her satır görünen harf kenarlarına göre ortalanır; harflerin yan boşlukları ortalamayı kaydırmaz.

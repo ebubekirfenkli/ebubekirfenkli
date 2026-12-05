@@ -495,11 +495,18 @@ def frame_final(t, placeholder=True):
 
 
 # ---- Karakter klibi -----------------------------------------------------
+# Karakterin yüzüne, saçına ve göz rengine dokunmadan sıcak amber ışığı paletle
+# uyumlu soğuk tona çeker: gölgeler çivite, orta tonlar hafif maviye; ten tonu
+# parlak alanlarda doğal kalır.
+CHAR_GRADE = ("colorbalance=rs=-0.16:gs=-0.05:bs=0.22:rm=-0.07:gm=-0.02:bm=0.08:rh=-0.02:bh=0.03,"
+              "eq=saturation=0.9:gamma=0.97")
+
+
 def load_character_frames():
     """Karakter videosunu 9:16'ya kırpıp karelerini belleğe alır (8 sn, 30 fps)."""
     cw = 1080 * 9 // 16  # 607
     cmd = ["ffmpeg", "-v", "error", "-i", CHAR_VIDEO, "-vf",
-           f"fps={FPS},crop={cw}:1080:880-{cw}/2:0,scale={W}:{H}:flags=lanczos",
+           f"fps={FPS},crop={cw}:1080:880-{cw}/2:0,{CHAR_GRADE},scale={W}:{H}:flags=lanczos",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     n = len(raw) // (W * H * 3)
@@ -644,7 +651,7 @@ class Enc:
     def __init__(self, path):
         self.p = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-             "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p",
+             "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p",
              "-movflags", "+faststart", path], stdin=subprocess.PIPE)
 
     def put(self, im, grain=True):
