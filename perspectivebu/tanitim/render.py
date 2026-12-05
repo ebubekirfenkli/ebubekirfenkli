@@ -558,7 +558,7 @@ GORSEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gorsel")
 # ad: (odak x0, odak y0, odak x1, odak y1, zoom başlangıç, zoom bitiş)  — odak, kadraj merkezinin
 # fotoğraftaki yeri (0–1). Yatay fotoğraflarda dikey kesit konunun üstüne oturtuldu.
 PHOTOS = {
-    "s1_dunya": (0.50, 0.55, 0.50, 0.52, 1.00, 1.14),
+    "s1_dunya": (0.50, 0.55, 0.50, 0.52, 1.00, 1.22),
     "s2_kapadokya": (0.50, 0.55, 0.52, 0.52, 1.00, 1.08),
     "s2_istanbul": (0.36, 0.50, 0.40, 0.50, 1.04, 1.00),
     "s2_karadeniz": (0.72, 0.50, 0.76, 0.48, 1.00, 1.07),
@@ -763,7 +763,7 @@ MOOD_PHOTOS = ["s4_fenerler", "s4_harita", "s4_ufuk"]
 VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ses", "seslendirme.mp3")
 
 # Sahne sınırları seslendirmeye göre (saniye). Her geçiş bir cümle sınırına denk gelir.
-T_S1B = 4.0     # "Hiç düşündün mü" sürerken sunucu kadraja girer
+T_S1B = 4.0     # (kullanılmıyor) sunucu artık yalnızca davet bölümünde
 T_S2A = 10.9    # "İşte biz" — Türkiye montajı
 T_S2B = 14.0    # "PerspectivEbu'da önce Türkiye'nin 81 ilini" — harita
 T_S3A = 19.4    # "Sonra rotamızı dünyaya çevireceğiz" — dünya rotası
@@ -776,6 +776,47 @@ FINAL_DUR = 9.0
 TOTAL = T_S6 + FINAL_DUR   # 60 sn
 
 
+# ---- S1: "yer / kültür / hikâye" — konuşmayla eşzamanlı alt alta açılan sözcükler ----
+S1_WORDS = [("YER", 5.0), ("KÜLTÜR", 7.0), ("HİKÂYE", 9.2)]
+F_S1 = fit_font("black", 116, "KÜLTÜR", SAFE_W, spacing=6)
+S1_GAP = 170
+
+
+def s1_words_layer(t):
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    y0 = H * 0.40 - S1_GAP
+    for i, (w, ts) in enumerate(S1_WORDS):
+        a = ease_out(seg(t, ts, ts + 0.35))
+        if a <= 0:
+            continue
+        y = y0 + i * S1_GAP + (1 - a) * 28
+        col = ACCENT if i == len(S1_WORDS) - 1 else TEXT
+        text_center(d, W / 2, y, w, F_S1, (*col, int(255 * a)), spacing=6)
+    return im
+
+
+# ---- S4b: "nereleri değil, hikâyeleri" — tipografik geçiş ----
+F_S4 = fit_font("black", 124, "HİKÂYELER", SAFE_W, spacing=6)
+F_S4_SMALL = fit_font("semibold", 40, "SADECE NERELER DEĞİL", SAFE_W, spacing=4)
+
+
+def frame_stories(lt):
+    t = T_S4B + lt
+    im = BG_IMG.copy().convert("RGBA")
+    d = ImageDraw.Draw(im)
+    draw_hud(d, a=ease(seg(lt, 0, 0.5)))
+    a1 = ease_out(seg(t, 37.75, 38.15))
+    dim = ease(seg(t, 40.9, 41.6))           # "değil" söylenirken geri çekilir
+    if a1 > 0:
+        col = tuple(int(TEXT[k] + (MUTED[k] - TEXT[k]) * dim) for k in range(3))
+        text_center(d, W / 2, H * 0.33 + (1 - a1) * 28, "NERELER", F_S4, (*col, int(255 * a1 * (1 - 0.45 * dim))), spacing=6)
+    a2 = ease_out(seg(t, 41.7, 42.1))
+    if a2 > 0:
+        text_center(d, W / 2, H * 0.45 + (1 - a2) * 28, "HİKÂYELER", F_S4, (*ACCENT, int(255 * a2)), spacing=6)
+    return im.convert("RGB")
+
+
 def build_animatic():
     path = os.path.join(OUT, "tanitim_taslak_9x16.mp4")
     silent = path.replace(".mp4", "_sessiz.mp4")
@@ -786,14 +827,13 @@ def build_animatic():
     kw_step = (T_S4A - T_S3B) / len(WORLD_PHOTOS)
     for i in range(n):
         t = i / FPS
-        if t < T_S1B:  # S1a — uzaydan Dünya
-            im = frame_photo("s1_dunya", t, T_S1B)
-            tag = "S1 · 0:00"
-            if t > T_S1B - 0.6:
-                im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, T_S1B - 0.6, T_S1B))
-        elif t < T_S2A:  # S1b — sunucu, kamera yavaşça yaklaşır
-            im = frame_char(t - T_S1B, 0, 1.0, 1.08, T_S2A - T_S1B)
-            tag = "S1 · SUNUCU"
+        if t < T_S2A:  # S1 — uzaydan Dünya; "yer / kültür / hikâye" sözcükleri
+            im = frame_photo("s1_dunya", t, T_S2A, darken=0.34 * ease(seg(t, 4.4, 5.0)))
+            if t >= S1_WORDS[0][1]:
+                im = im.convert("RGBA")
+                im.alpha_composite(s1_words_layer(t))
+                im = im.convert("RGB")
+            tag = "S1"
         elif t < T_S2B:  # S2a — Türkiye hızlı montajı
             k = min(len(TR_PHOTOS) - 1, int((t - T_S2A) / tr_step))
             im = frame_photo(TR_PHOTOS[k], (t - T_S2A) - k * tr_step, tr_step)
@@ -824,17 +864,17 @@ def build_animatic():
                 prev = frame_photo(MOOD_PHOTOS[k - 1], bounds[k] - bounds[k - 1], bounds[k] - bounds[k - 1])
                 im = crossfade(prev, im, (t - bounds[k]) / 0.25)
             tag = "S4 · 0:30"
-        elif t < T_S5:  # S4b — sunucu yeniden kadrajda
-            im = frame_char(t - T_S4B, 1.0, 1.0, 1.08, T_S5 - T_S4B)
-            tag = "S4 · SUNUCU"
-        elif t < T_S6:  # S5 — davet, kamera daha da yaklaşır
-            im = frame_char(t - T_S5, 1.0, 1.08, 1.2, T_S6 - T_S5, cy=0.44)
-            tag = "S5 · 0:44 · DAVET"
+        elif t < T_S5:  # S4b — "nereleri değil, hikâyeleri" tipografisi
+            im = frame_stories(t - T_S4B)
+            tag = "S4 · HİKÂYELER"
+        elif t < T_S6:  # S5 — davet; sunucu klibi videoda yalnızca burada, bir kez oynar
+            im = frame_char(t - T_S5, 0.0, 1.0, 1.1, T_S6 - T_S5, cy=0.44)
+            tag = "S5 · DAVET"
         else:  # S6 — marka finali
             ft = t - T_S6
             im = frame_final(ft, dur=FINAL_DUR)
             if ft < 0.6:
-                im = crossfade(frame_char(T_S6 - T_S5, 1.0, 1.2, 1.2, 1, cy=0.44), im, ft / 0.6)
+                im = crossfade(frame_char(T_S6 - T_S5, 0.0, 1.1, 1.1, 1, cy=0.44), im, ft / 0.6)
             tag = "S6 · 0:51 · FİNAL"
         if t < T_S6:  # finalde marka adı ve slogan zaten ekranda yazılı; altyazı tekrar etmez
             im = draw_subtitle(im, t)
