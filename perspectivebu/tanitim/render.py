@@ -454,7 +454,7 @@ def final_layout():
 FINAL_YS = final_layout()
 
 
-def frame_final(t, placeholder=True):
+def frame_final(t, placeholder=True, dur=10.0):
     colors = {"TEXT": TEXT, "CYAN": CYAN, "MUTED": MUTED}
     im = BG_IMG.copy().convert("RGBA")
     # logonun arkasında çivit-lavanta yumuşak ışık
@@ -488,7 +488,7 @@ def frame_final(t, placeholder=True):
         a = ease_out(seg(t, starts[i], starts[i] + 0.8))
         if a > 0:
             text_center(d, W / 2, FINAL_YS[i + 1] + (1 - a) * 20, txt, f, with_alpha(colors[col], a), spacing=sp)
-    fade = ease(seg(t, 9.2, 10.0))
+    fade = ease(seg(t, dur - 0.8, dur))
     if fade > 0:
         d.rectangle([0, 0, W, H], fill=(*NAVY, int(255 * fade)))
     return im.convert("RGB")
@@ -555,28 +555,33 @@ def placeholder(title, sub, tag, t, tone=None):
 
 # ---- Altyazı ------------------------------------------------------------
 # Konuşma metni değiştirilmeden, doğal Türkçe tempoya (~2,3 kelime/sn) göre zamanlandı.
-SUBS = [
-    (0.6, 2.0, "Merhaba!"),
-    (2.0, 5.6, "Hiç düşündün mü, şu kocaman dünyada henüz keşfetmediğimiz ne kadar çok yer,"),
-    (5.6, 7.8, "tanımadığımız ne kadar çok kültür"),
-    (7.8, 10.3, "ve anlatılmayı bekleyen ne kadar çok hikâye var?"),
-    (10.5, 12.8, "İşte biz, tam da bunların peşine düşüyoruz!"),
-    (13.0, 17.0, "PerspectivEbu'da önce Türkiye'nin 81 ilini, 81 günde birlikte keşfedeceğiz."),
-    (17.3, 19.6, "Sonra rotamızı dünyaya çevireceğiz."),
-    (19.8, 22.4, "Her gün yeni bir ülkeye konuk olacak;"),
-    (22.4, 25.4, "o ülkenin şehirlerini, tarihini, kültürünü,"),
-    (25.4, 28.2, "geleneklerini ve görülmeye değer | güzelliklerini tanıyacağız."),
-    (28.6, 30.6, "Bazen şaşıracağız,"),
-    (30.6, 32.3, "bazen yeni şeyler öğreneceğiz,"),
-    (32.3, 34.8, "bazen de kendimizi hiç bilmediğimiz bir yerde hayal edeceğiz."),
-    (35.2, 37.7, "Üstelik bütün bunları yaparken yalnızca nereleri göreceğimizi değil,"),
-    (37.7, 40.2, "oraları özel kılan | hikâyeleri de keşfedeceğiz."),
-    (40.6, 42.4, "Hazırsan çantamızı hazırlayalım."),
-    (42.4, 44.8, "Çünkü önümüzde kocaman bir dünya var!"),
-    (45.2, 47.2, "Benimle bu yolculuğa sen de katıl."),
-    (47.6, 48.8, "PerspectivEbu."),
-    (48.8, 51.0, "Dünyaya başka bir açıdan bak!"),
+# Zamanlar seslendirme dosyasındaki (ses/seslendirme.mp3) duraklamalardan ölçüldü
+# (ffmpeg silencedetect, -38 dB, 0,18 sn). Metin konuşmayla birebir aynıdır.
+_SUB_RAW = [
+    (0.05, 0.77, "Merhaba!"),
+    (1.11, 5.81, "Hiç düşündün mü, şu kocaman dünyada | henüz keşfetmediğimiz ne kadar çok yer,"),
+    (6.07, 7.95, "tanımadığımız ne kadar çok kültür"),
+    (7.95, 10.60, "ve anlatılmayı bekleyen | ne kadar çok hikâye var?"),
+    (10.92, 13.68, "İşte biz, tam da bunların | peşine düşüyoruz!"),
+    (14.00, 19.20, "PerspectivEbu'da önce Türkiye'nin 81 ilini, | 81 günde birlikte keşfedeceğiz."),
+    (19.45, 21.62, "Sonra rotamızı dünyaya çevireceğiz."),
+    (21.86, 23.78, "Her gün yeni bir ülkeye konuk olacak;"),
+    (24.01, 27.84, "o ülkenin şehirlerini, tarihini, | kültürünü, geleneklerini"),
+    (28.03, 30.33, "ve görülmeye değer | güzelliklerini tanıyacağız."),
+    (30.61, 31.81, "Bazen şaşıracağız,"),
+    (31.99, 33.62, "bazen yeni şeyler öğreneceğiz,"),
+    (33.86, 37.39, "bazen de kendimizi hiç bilmediğimiz | bir yerde hayal edeceğiz."),
+    (37.70, 41.35, "Üstelik bütün bunları yaparken | yalnızca nereleri göreceğimizi değil,"),
+    (41.64, 44.25, "oraları özel kılan | hikâyeleri de keşfedeceğiz."),
+    (44.55, 46.22, "Hazırsan çantamızı hazırlayalım."),
+    (46.48, 48.85, "Çünkü önümüzde | kocaman bir dünya var!"),
+    (49.14, 50.78, "Benimle bu yolculuğa sen de katıl."),
+    (51.06, 51.98, "PerspectivEbu."),
+    (52.27, 54.10, "Dünyaya başka bir açıdan bak!"),
 ]
+# Altyazı, konuşma bittikten sonra bir sonraki cümleye kadar (en fazla 0,3 sn) ekranda kalır.
+SUBS = [(a, min(b + 0.3, _SUB_RAW[i + 1][0] - 0.04) if i + 1 < len(_SUB_RAW) else b + 0.6, s)
+        for i, (a, b, s) in enumerate(_SUB_RAW)]
 F_SUBT = font("semibold", 40)
 SUB_MAX_W = W - 2 * 110
 
@@ -693,39 +698,57 @@ MOOD_SHOTS = [
 ]
 
 
+VOICE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ses", "seslendirme.mp3")
+
+# Sahne sınırları seslendirmeye göre (saniye). Her geçiş bir cümle sınırına denk gelir.
+T_S1B = 4.0     # "Hiç düşündün mü" sürerken sunucu kadraja girer
+T_S2A = 10.9    # "İşte biz" — Türkiye montajı
+T_S2B = 14.0    # "PerspectivEbu'da önce Türkiye'nin 81 ilini" — harita
+T_S3A = 19.4    # "Sonra rotamızı dünyaya çevireceğiz" — dünya rotası
+T_S3B = 23.9    # "o ülkenin şehirlerini…" — dünya montajı + anahtar kelimeler
+T_S4A = 30.5    # "Bazen şaşıracağız" — duygu montajı
+T_S4B = 37.55   # "Üstelik…" — sunucu
+T_S5 = 44.4     # "Hazırsan çantamızı hazırlayalım" — davet
+T_S6 = 51.0     # "PerspectivEbu." — marka finali
+FINAL_DUR = 9.0
+TOTAL = T_S6 + FINAL_DUR   # 60 sn
+
+
 def build_animatic():
-    enc = Enc(os.path.join(OUT, "animatik_tanitim_9x16.mp4"))
-    total = 57.0
-    n = int(total * FPS)
+    path = os.path.join(OUT, "animatik_tanitim_9x16.mp4")
+    silent = path.replace(".mp4", "_sessiz.mp4")
+    enc = Enc(silent)
+    n = int(TOTAL * FPS)
     kw_imgs = {}
+    tr_step = (T_S2B - T_S2A) / len(TR_SHOTS)
+    kw_step = (T_S4A - T_S3B) / len(WORLD_SHOTS)
     for i in range(n):
         t = i / FPS
-        tag = ""
-        if t < 4.0:  # S1a — uzay / bulutlar
+        if t < T_S1B:  # S1a — uzay / bulutlar
             im = placeholder("Uzaydan Dünya → bulutların üstü", ["Yavaş dönen Dünya, ardından bulutların", "içinden dalış; farklı coğrafyalar"], "SAHNE 1 · AÇILIŞ", t, mix(NAVY, ROYAL, 0.40))
             tag = "S1 · 0:00"
-            if t > 3.4:
-                im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, 3.4, 4.0))
-        elif t < 10.5:  # S1b — karakter girişi, kamera yavaşça yaklaşır
-            im = frame_char(t - 4.0, 0, 1.0, 1.08, 6.5)
+            if t > T_S1B - 0.6:
+                im = crossfade(im, frame_char(0, 0, 1.0, 1.0, 1), seg(t, T_S1B - 0.6, T_S1B))
+        elif t < T_S2A:  # S1b — sunucu, kamera yavaşça yaklaşır
+            im = frame_char(t - T_S1B, 0, 1.0, 1.08, T_S2A - T_S1B)
             tag = "S1 · SUNUCU"
-        elif t < 13.0:  # S2a — Türkiye hızlı montaj (her biri 0,5 sn)
-            k = min(4, int((t - 10.5) / 0.5))
+        elif t < T_S2B:  # S2a — Türkiye hızlı montajı
+            k = min(len(TR_SHOTS) - 1, int((t - T_S2A) / tr_step))
             ttl, sub = TR_SHOTS[k]
             im = placeholder(ttl, sub, "SAHNE 2 · TÜRKİYE", t, mix(NAVY, CYAN, 0.10))
-            tag = "S2 · 0:10"
-        elif t < 17.3:  # S2b — 81 GÜNDE 81 İL haritası
-            im = frame_map81(t - 13.0)
+            tag = "S2 · 0:11"
+        elif t < T_S3A:  # S2b — 81 GÜNDE 81 İL haritası
+            im = frame_map81(t - T_S2B)
             tag = "S2 · HARİTA"
-        elif t < 20.6:  # S3a — Türkiye'den dünyaya
-            im = frame_world(t - 17.3)
-            tag = "S3 · 0:17"
-        elif t < 28.4:  # S3b — dünya montajı + anahtar kelimeler
-            k = min(4, int((t - 20.6) / 1.56))
+        elif t < T_S3B:  # S3a — Türkiye'den dünyaya
+            im = frame_world(t - T_S3A)
+            tag = "S3 · 0:19"
+        elif t < T_S4A:  # S3b — dünya montajı + anahtar kelimeler
+            k = min(len(WORLD_SHOTS) - 1, int((t - T_S3B) / kw_step))
             ttl, sub = WORLD_SHOTS[k]
             im = placeholder(ttl, sub, "SAHNE 3 · DÜNYA", t, mix(NAVY, ROYAL, 0.28))
-            lt = (t - 20.6) - k * 1.56
-            a = ease_out(seg(lt, 0.0, 0.35)) * (1 - ease(seg(lt, 1.3, 1.56)))
+            lt = (t - T_S3B) - k * kw_step
+            a = ease_out(seg(lt, 0.0, 0.3)) * (1 - ease(seg(lt, kw_step - 0.25, kw_step)))
             key = (k, round(a, 2))
             if key not in kw_imgs:
                 kw_imgs[key] = keyword_layer(KEYWORDS[k], a, (1 - a) * 30)
@@ -733,29 +756,35 @@ def build_animatic():
             im.alpha_composite(kw_imgs[key])
             im = im.convert("RGB")
             tag = "S3 · ANAHTAR KELİMELER"
-        elif t < 35.0:  # S4a — duygusal montaj (şaşıracağız / öğreneceğiz / hayal edeceğiz)
-            k = 0 if t < 30.6 else 1 if t < 32.3 else 2
+        elif t < T_S4B:  # S4a — şaşıracağız / öğreneceğiz / hayal edeceğiz
+            k = 0 if t < 31.9 else 1 if t < 33.75 else 2
             ttl, sub = MOOD_SHOTS[k]
             im = placeholder(ttl, sub, "SAHNE 4 · HİKÂYELER", t, mix(NAVY, MIDNIGHT, 0.75))
-            tag = "S4 · 0:28"
-        elif t < 40.4:  # S4b — sunucu yeniden kadrajda
-            im = frame_char(t - 35.0, 1.0, 1.0, 1.08, 5.4)
+            tag = "S4 · 0:30"
+        elif t < T_S5:  # S4b — sunucu yeniden kadrajda
+            im = frame_char(t - T_S4B, 1.0, 1.0, 1.08, T_S5 - T_S4B)
             tag = "S4 · SUNUCU"
-        elif t < 47.4:  # S5 — izleyiciyle bağ, kamera daha da yaklaşır
-            im = frame_char(t - 40.4, 3.0, 1.08, 1.2, 7.0, cy=0.44)
-            tag = "S5 · 0:40 · DAVET"
+        elif t < T_S6:  # S5 — davet, kamera daha da yaklaşır
+            im = frame_char(t - T_S5, 1.0, 1.08, 1.2, T_S6 - T_S5, cy=0.44)
+            tag = "S5 · 0:44 · DAVET"
         else:  # S6 — marka finali
-            ft = t - 47.4
-            im = frame_final(ft)
+            ft = t - T_S6
+            im = frame_final(ft, dur=FINAL_DUR)
             if ft < 0.6:
-                im = crossfade(frame_char(7.0, 3.0, 1.2, 1.2, 1, cy=0.44), im, ft / 0.6)
-            tag = "S6 · 0:47 · FİNAL"
-        im = draw_subtitle(im, t)
+                im = crossfade(frame_char(T_S6 - T_S5, 1.0, 1.2, 1.2, 1, cy=0.44), im, ft / 0.6)
+            tag = "S6 · 0:51 · FİNAL"
+        if t < T_S6:  # finalde marka adı ve slogan zaten ekranda yazılı; altyazı tekrar etmez
+            im = draw_subtitle(im, t)
         im = draw_scene_tag(im, tag + "   ·   ANİMATİK")
         enc.put(im)
-        if i % 150 == 0:
+        if i % 300 == 0:
             print(f"animatik {t:5.1f}s", flush=True)
     enc.close()
+    # seslendirmeyi ekle (müzik henüz yok)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", silent, "-i", VOICE, "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-af", "apad", "-t", str(TOTAL),
+                    "-movflags", "+faststart", path], check=True)
+    os.remove(silent)
 
 
 def build_clean_graphics():
