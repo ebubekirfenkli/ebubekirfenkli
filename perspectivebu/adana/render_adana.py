@@ -17,7 +17,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ortak"))
 from stil import (BG_IMG, CYAN, FPS, H, ICE, MIDNIGHT, MUTED, NAVY, ROYAL, SAFE_W, TEXT, VIOLET, W,  # noqa: E402
@@ -137,12 +137,12 @@ VIDEOS = {
         dict(t0=0.0, t1=4.0, ses="Haritada Adana'yı bulmanın en kolay yolu: iki nehrin arasına bakmak.",
              media=[("harita", "giris")]),
         dict(t0=4.0, t1=13.0, ses="Batıda Seyhan, doğuda Ceyhan. Kuzeyinde Toros Dağları, güneyinde Akdeniz.",
-             media=[M_video("v_seyhan_dolunay.webm", 2.0, 0.5), M_foto("t_toros1", (0.5, 0.5, 0.56, 0.48)),
-                    M_foto("t_deniz1", (0.45, 0.55, 0.52, 0.55))],
+             media=[M_foto("t_toros1", (0.5, 0.5, 0.56, 0.48)),
+                    M_foto("t_deniz2", (0.5, 0.55, 0.45, 0.55))],
              key=("SEYHAN · CEYHAN", "TOROSLAR · AKDENİZ")),
         dict(t0=13.0, t1=24.0, ses="Bu nehirlerin yüzyıllardır taşıdığı toprak Çukurova'yı oluşturdu: "
                                    "Türkiye'nin en bereketli ovalarından biri.",
-             media=[M_foto("t_pamuk", (0.4, 0.55, 0.6, 0.55), (1.0, 1.12)), M_foto("k_ova", (0.4, 0.5, 0.5, 0.5))],
+             media=[M_foto("t_pamuk", (0.4, 0.55, 0.6, 0.55), (1.0, 1.12)), M_foto("g_kanyon3", (0.4, 0.6, 0.55, 0.6))],
              key=("ÇUKUROVA", None)),
         dict(t0=24.0, t1=37.0, ses="Bugün yaklaşık 2,3 milyon kişiyle Türkiye'nin en kalabalık yedinci ili. "
                                    "13 bin 844 kilometrekarelik topraklarında 15 ilçe var.",
@@ -161,7 +161,7 @@ VIDEOS = {
              media=[M_foto("g_taskopru1", (0.5, 0.5, 0.55, 0.5), (1.06, 1.0))], key=("5 YER", "TEK GÜNDE ADANA")),
         dict(t0=3.0, t1=13.0, ses="Bir: Taşköprü. Roma döneminden kalma ve dünyada hâlâ kullanılan en eski köprülerden biri. "
                                   "2000'lerin ortasına kadar üzerinden arabalar geçiyordu.",
-             media=[M_foto("g_taskopru3", (0.4, 0.5, 0.55, 0.5)), M_foto("g_taskopru2", (0.5, 0.55, 0.5, 0.5))],
+             media=[M_foto("g_taskopru3", (0.4, 0.5, 0.55, 0.5)), M_foto("g_taskopru1", (0.35, 0.55, 0.55, 0.55))],
              key=("TAŞKÖPRÜ", "01")),
         dict(t0=13.0, t1=23.0, ses="İki: Sabancı Merkez Camii. Seyhan kıyısında, 99 metrelik altı minaresiyle "
                                    "Türkiye'nin en büyük camilerinden biri.",
@@ -184,16 +184,16 @@ VIDEOS = {
     ]),
     "kultur": dict(part="3/4 · KÜLTÜR", scenes=[
         dict(t0=0.0, t1=4.0, ses="Adana'yı yalnızca kebapla tanıyorsan, hikâyenin yarısını kaçırıyorsun.",
-             media=[M_foto("g_taskopru3", (0.6, 0.5, 0.5, 0.5), (1.1, 1.0))]),
+             media=[M_foto("t_sehir1", (0.45, 0.5, 0.6, 0.5), (1.15, 1.0))]),
         dict(t0=4.0, t1=15.0, ses="1969'dan beri şehrin bir film festivali var: Altın Koza. "
                                   "İlk yılın ödüllerinde Metin Erksan, Fatma Girik ve Yılmaz Güney vardı.",
-             media=[M_foto("k_koza", (0.5, 0.5, 0.5, 0.5), (1.0, 1.08)), M_foto("k_muze2", (0.5, 0.5, 0.5, 0.45))],
+             media=[M_foto("k_koza", (0.5, 0.5, 0.5, 0.5), (1.0, 1.08)), M_foto("k_muze1", (0.5, 0.5, 0.5, 0.42))],
              key=("ALTIN KOZA", "1969")),
         dict(t0=15.0, t1=23.0, ses="Yeşilçam'ın hatıraları ise 2011'de açılan Adana Sinema Müzesi'nde saklanıyor.",
-             media=[M_foto("k_muze1", (0.5, 0.5, 0.5, 0.42), (1.0, 1.1))], key=("SİNEMA MÜZESİ", "2011")),
+             media=[M_foto("k_muze2", (0.5, 0.42, 0.5, 0.5), (1.0, 1.1))], key=("SİNEMA MÜZESİ", "2011")),
         dict(t0=23.0, t1=33.0, ses="Her baharda şehir portakal çiçeği kokar. Adana 2013'ten beri bunu bir karnavalla kutluyor: "
                                    "Portakal Çiçeği Karnavalı.",
-             media=[M_foto("k_karnaval1", (0.5, 0.5, 0.55, 0.5)), M_foto("k_karnaval2", (0.5, 0.5, 0.45, 0.5))],
+             media=[M_foto("k_karnaval2", (0.3, 0.5, 0.7, 0.5), (1.0, 1.15))],
              key=("PORTAKAL ÇİÇEĞİ|KARNAVALI", "2013'TEN BERİ")),
         dict(t0=33.0, t1=44.0, ses="Çukurova, Yaşar Kemal'in İnce Memed'iyle dünya edebiyatına girdi. "
                                    "Roman kırktan fazla dile çevrildi.",
@@ -214,7 +214,7 @@ VIDEOS = {
                     M_foto("y_kebap3", (0.5, 0.5, 0.5, 0.5))],
              key=("ADANA KEBABI", "COĞRAFİ İŞARET")),
         dict(t0=16.0, t1=24.0, ses="Yanında şalgam olmazsa olmaz: 2026'da Avrupa Birliği'nden coğrafi işaret aldı.",
-             media=[M_foto("y_salgam1", (0.5, 0.5, 0.5, 0.45)), M_foto("y_salgam2", (0.45, 0.5, 0.55, 0.5))],
+             media=[M_foto("y_salgam1", (0.5, 0.5, 0.5, 0.45), (1.0, 1.15))],
              key=("ŞALGAM", "AB TESCİLİ · 2026")),
         dict(t0=24.0, t1=36.0, ses="Tescilliler bununla bitmiyor: şırdan, içli köfte ve analı kızlı. "
                                    "Analı kızlıda büyük köftelere 'ana', küçüklerine 'kız' denir.",
@@ -223,7 +223,7 @@ VIDEOS = {
         dict(t0=36.0, t1=46.0, ses="Yaz sıcağında ise bici bici: buz, pişmiş nişasta, pudra şekeri ve şerbet.",
              media=[M_foto("y_bici", (0.5, 0.5, 0.5, 0.45), (1.0, 1.14))], key=("BİCİ BİCİ", None)),
         dict(t0=46.0, t1=53.0, ses="Adanalılar bunu kısaca söyler: bici yerik, şalgam içerik.",
-             media=[M_foto("y_salgam1", (0.5, 0.35, 0.5, 0.55), (1.12, 1.2))], key=("BİCİ YERİK,|ŞALGAM İÇERİK", None)),
+             media=[M_foto("y_kebap3", (0.5, 0.4, 0.5, 0.6), (1.0, 1.15))], key=("BİCİ YERİK,|ŞALGAM İÇERİK", None)),
         dict(t0=53.0, t1=60.0, ses="Adana'nın dört yüzü tamam. Yarın sıfır iki: Adıyaman.",
              media=[("kart", "YARIN", "ADIYAMAN", "GÜN 02/81")]),
     ]),
@@ -237,8 +237,10 @@ def top_tag(im, part, a=1.0):
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
     text_center(d, W / 2, 140, "GÜN 01/81 · ADANA", F_TAG, (*TEXT, int(235 * a)), spacing=5)
-    text_center(d, W / 2, 182, part, F_PART, (*MUTED, int(235 * a)), spacing=4)
-    sh = lay.copy()
+    text_center(d, W / 2, 182, part, F_PART, (*ICE, int(200 * a)), spacing=4)
+    sh = Image.new("RGBA", (W, H), (*MIDNIGHT, 0))
+    sh.putalpha(lay.getchannel("A").filter(ImageFilter.GaussianBlur(6)).point(lambda v: min(255, v * 2)))
+    im.alpha_composite(sh)
     im.alpha_composite(lay)
     return im.convert("RGB")
 

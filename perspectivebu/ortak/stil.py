@@ -193,7 +193,19 @@ def split_balanced(text):
         score = (max(wa, wb) > SUB_MAX_W, abs(wa - wb) - bonus + penalty)
         if best is None or score < best[0]:
             best = (score, [a, b])
-    return best[1]
+    if not best[0][0]:
+        return best[1]
+    # İki satıra sığmıyorsa üç satır: en geniş satırı en küçük yapan bölünme.
+    wd = lambda ws: ink_width(_MEASURE, " ".join(ws), F_SUBT)[0]
+    best3 = None
+    for i in range(1, len(words) - 1):
+        for j in range(i + 1, len(words)):
+            parts = [words[:i], words[i:j], words[j:]]
+            ws = [wd(x) for x in parts]
+            score = (max(ws) > SUB_MAX_W, max(ws) - min(ws))
+            if best3 is None or score < best3[0]:
+                best3 = (score, [" ".join(x) for x in parts])
+    return best3[1]
 
 
 def draw_subtitle(im, text, y_center=1350):
